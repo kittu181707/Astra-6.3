@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { silkTail } from './scarf.js'
 import { stepLength } from './motion.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -194,30 +195,6 @@ function accessories(head, body, cloth) {
     0xd09b61,
   )
   collar.finish()
-  const tail = group(body, -0.057, 0.572, -0.067)
-  const scarf = tailor(tail, cloth)
-  const p = [],
-    idx = []
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24
-    for (let j = 0; j <= 12; j++) {
-      const s = j / 12 - 0.5
-      p.push(
-        -0.074 * sin(t * 2) + s * (0.08 + 0.024 * t),
-        -0.34 * t + 0.038 * s * t * t,
-        -0.082 * sin(1.91 * t) - 0.038 * t + 0.013 * sin(12 * s - 4 * t) + 0.006 * sin(t * 17 + s),
-      )
-      const k = i * 13 + j
-      if (i && j) idx.push(k - 14, k - 13, k, k - 14, k, k - 1)
-    }
-  }
-  scarf.put(mesh(p, idx), (c, x, y, z, i) => {
-    const u = i % 13,
-      v = Math.floor(i / 13)
-    c.set(u === 1 || u === 11 || v === 22 ? 0xcb8c52 : v === 21 ? 0x552027 : 0xab2030)
-  })
-  scarf.finish()
-  return tail
 }
 function carry(bone, material) {
   const b = tailor(bone, material)
@@ -341,7 +318,7 @@ export function complexion() {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-      float backlight=max(0.,dot(-normal,normalize(mat3(viewMatrix)*vec3(.53,1.21,.9465))));
+      float backlight=max(0.,dot(-normal,normalize(mat3(viewMatrix)*vec3(-.42,1.1,-1.27))));
       float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
       outgoingLight+=diffuseColor.rgb*vec3(.17,.071,.035)*(.33+backlight*edge);
       #include <opaque_fragment>`,
@@ -354,7 +331,8 @@ export function createThief(data, maps, animate) {
   const skeleton = rig(root, unpack(data), wardrobeMaterials(maps, complexion()))
   const { hips, body, head, limbs } = skeleton
   const shiny = fabric(true, maps)
-  const tail = accessories(head, body, fabric(false, maps))
+  accessories(head, body, fabric(false, maps))
+  const ripple = silkTail(body, maps)
   const bag = group(body, -0.073, 0.073, -0.211)
   carry(bag, shiny)
   const strap = tailor(body, shiny)
@@ -468,8 +446,7 @@ export function createThief(data, maps, animate) {
     animate(skeleton, cycle, pace, weight)
     body.rotateZ(clamp(difference * 0.068, -0.128, 0.128))
     head.rotateY(-clamp(difference * 0.18, -0.24, 0.24))
-    tail.rotation.x = 0.13 + 0.41 * weight + 0.32 * running + sin(time * 4.6) * (0.035 + 0.062 * weight)
-    tail.rotation.z = 0.017 + 0.079 * sin(time * 3.12 + phase) * weight
+    ripple(dt, time, weight, running, difference)
     bag.scale.setScalar(looted ? 1 : 0.715)
     bag.position.z = looted ? -0.213 : -0.183
     bag.rotation.z = -0.197 + 0.066 * weight * cos(phase + 0.6)

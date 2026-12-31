@@ -59,10 +59,12 @@ export function wardrobeMaterials(maps, skin) {
   skin.map = maps.portrait
   skin.color.set(0xffe2ce)
   const suit = material({ map: maps.tailoring, roughness: 0.82, normalMap: maps['tweed-n'] })
+  suit.userData.dye = { value: new T.Vector3(1.41, 1.91, 2.65) }
   suit.onBeforeCompile = (s) => {
+    s.uniforms.dye = suit.userData.dye
     s.uniforms.weave = { value: maps.tweed }
     s.fragmentShader =
-      'uniform sampler2D weave;\n' +
+      'uniform vec3 dye; uniform sampler2D weave;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -71,7 +73,7 @@ export function wardrobeMaterials(maps, skin) {
       float dark=1.-smoothstep(.052,.31,diffuseColor.g);
       vec2 grainUV=vMapUv*6.25;
       float wool=texture2D(weave,grainUV).r;
-      diffuseColor.rgb=mix(diffuseColor.rgb, (diffuseColor.rgb+.007)*vec3(1.41,1.91,2.65),dark);
+      diffuseColor.rgb=mix(diffuseColor.rgb, (diffuseColor.rgb+.007)*dye,dark);
       diffuseColor.rgb*=clamp(.37+1.34*wool,.68,1.23);
     `,
         )
@@ -81,7 +83,7 @@ export function wardrobeMaterials(maps, skin) {
       vec3 threads=texture2D(normalMap,grainUV).rgb*2.-1.;
       threads.xy*=.36;
       normal=normalize(tbn*threads);
-      roughnessFactor=clamp(roughnessFactor+(wool-.46)*1.6,.58,.97);
+      roughnessFactor=clamp(roughnessFactor+(wool-.46)*1.45,.39,.97);
     `,
         )
         .replace(

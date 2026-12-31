@@ -41,6 +41,7 @@ export async function details(loader) {
 export function weather(m, maps, strength = 1, finish = 'stone') {
   m.onBeforeCompile = (s) => {
     s.uniforms.ageMap = { value: maps.patina }
+    s.uniforms.twilight = maps.twilight || { value: 0 }
     s.uniforms.grit = { value: maps['patina-n'] }
     s.uniforms.strength = { value: strength }
     s.uniforms.surfaceKind = { value: { stone: 0, facade: 1, pavement: 2, paint: 3 }[finish] }
@@ -57,7 +58,7 @@ export function weather(m, maps, strength = 1, finish = 'stone') {
      ageTex=uv;agePos=(modelMatrix*ageLocal).xyz;`,
       )
     s.fragmentShader =
-      'varying vec3 agePos;varying vec2 ageTex;uniform sampler2D ageMap,grit;uniform float strength,surfaceKind;\n' +
+      'varying vec3 agePos;varying vec2 ageTex;uniform sampler2D ageMap,grit;uniform float strength,surfaceKind,twilight;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -93,6 +94,14 @@ export function weather(m, maps, strength = 1, finish = 'stone') {
         .replace(
           '#include <opaque_fragment>',
           `
+     if(surfaceKind==1.&&twilight>.0){
+        vec2 unit=ageTex*vec2(4.,4.);
+        vec2 glass=abs(fract(unit)-vec2(.5,.44));
+        float light=step(.57,fract(sin(dot(floor(unit)+floor((agePos.xz+32.)/64.),vec2(57.47,91.77)))*3917.29));
+        float window=1.-smoothstep(.93,1.,max(glass.x/.187,glass.y/.3));
+        float edge=.25+.75*smoothstep(.003,.04,min(abs(glass.x),abs(glass.y-.126)));
+        outgoingLight+=vec3(1.,.468,.128)*window*twilight*light*edge*(.26+worn.r*.47);
+     }
      if(surfaceKind==2.){
         vec2 grid=abs(mod(agePos.xz+32.,64.)-32.);
         float setback=10.-min(grid.x,grid.y);
@@ -100,7 +109,10 @@ export function weather(m, maps, strength = 1, finish = 'stone') {
         float intensity=.63-.36*cos(along*1.7136);
         float bounce=exp(-.73*abs(setback))*intensity;
         outgoingLight*=.61+.39*smoothstep(.0,.87,abs(setback));
-        outgoingLight+=vec3(.122,.054,.019)*bounce*(.26+worn.g);
+        outgoingLight+=vec3(.127,.055,.021)*bounce*(.26+worn.g)*(1.+1.96*twilight);
+        vec2 toLamp=vec2(min(grid.x,grid.y)-6.54,min(abs(along-.93),abs(along-22.)));
+        float foot=1./(1.+.156*dot(toLamp,toLamp));
+        outgoingLight+=vec3(.49,.255,.093)*foot*foot*(.23+twilight)*(.55+worn.g);
      }
      #include <opaque_fragment>`,
         )
@@ -110,13 +122,14 @@ export function weather(m, maps, strength = 1, finish = 'stone') {
 export function wetStreet(m, maps, mirrorTex, screen, wet) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
+      twilight: maps.twilight || { value: 0 },
       mirrorTex: { value: mirrorTex },
       screen,
       wet,
       ageMap: { value: maps.patina },
     })
     s.fragmentShader =
-      'uniform sampler2D mirrorTex,ageMap; uniform vec2 screen; uniform float wet;\n' +
+      'uniform sampler2D mirrorTex,ageMap; uniform vec2 screen; uniform float wet,twilight;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -176,6 +189,10 @@ export function wetStreet(m, maps, mirrorTex, screen, wet) {
      vec2 street=abs(mod(groundAt.xz+32.,64.)-32.);
      float curb=max(0.,6.-min(street.x,street.y));
      outgoingLight*=1.-.48*exp(-6.5*curb);
+     float along=max(street.x,street.y);
+     vec2 lamp=vec2(min(street.x,street.y)-6.54,min(abs(along-10.93),abs(along-32.)));
+     float poolLight=1./(1.+.148*dot(lamp,lamp));
+     outgoingLight+=vec3(.39,.211,.085)*poolLight*poolLight*(.109+twilight)*(.34+slab);
      #include <opaque_fragment>`,
         )
   }

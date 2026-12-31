@@ -1,3 +1,4 @@
+import { route } from './streets.js'
 // Draw the street plan once. The HUD then pans the paper under a north-up
 // compass, using the same metre grid as the pavement and the four exits.
 function plan() {
@@ -79,8 +80,11 @@ export function streetMap(canvas) {
     c.fill()
   }
   let frame
-  return function draw(p, stage, goal, job, car) {
+  return function draw(p, stage, goal, job, car, state) {
     if (
+      !state.driving &&
+      !state.scout &&
+      !frame?.scouting &&
       frame &&
       frame.x === p.x &&
       frame.z === p.z &&
@@ -89,7 +93,7 @@ export function streetMap(canvas) {
       frame.job === job
     )
       return
-    const driving = stage === 3,
+    const driving = state.driving,
       scale = driving ? 1.82 : 4.75
     const x = driving ? 0 : p.x,
       z = driving ? 0 : p.z
@@ -100,6 +104,37 @@ export function streetMap(canvas) {
     c.fillRect(-180, -180, 360, 360)
     c.drawImage(paper, (-96 - x) * scale, (-96 - z) * scale, 192 * scale, 192 * scale)
     if (driving) {
+      c.save()
+      c.beginPath()
+      c.moveTo(X(p), Z(p))
+      const path = state.path || []
+      for (const pt of path) c.lineTo(X(pt), Z(pt))
+      if (state.waypoint && stage === 3)
+        for (const pt of route(state.waypoint, job.exit, job.block)) c.lineTo(X(pt), Z(pt))
+      c.strokeStyle = '#121515'
+      c.lineWidth = 9
+      c.stroke()
+      c.strokeStyle = '#ffc054'
+      c.lineWidth = 5
+      c.stroke()
+      c.restore()
+      if (state.waypoint && stage === 3) {
+        marker(X(job.exit), Z(job.exit))
+        dot(9, '#ffe8a6')
+        c.restore()
+      }
+      for (const [group, color] of [
+        [state.pursuit.cars, '#ff524c'],
+        [state.pursuit.decoys, '#71edff'],
+      ]) {
+        for (const actor of group) {
+          marker(X(actor), Z(actor))
+          dot(13, '#0d101caa')
+          dot(9, color)
+          dot(4, 'white')
+          c.restore()
+        }
+      }
       const a = job.block
       marker(X(a), Z(a))
       if (a.x) c.rotate(Math.PI / 2)
@@ -118,6 +153,7 @@ export function streetMap(canvas) {
       c.restore()
     } else if (stage < 2) {
       marker(X(car), Z(car))
+      c.rotate(car.yaw)
       c.strokeStyle = '#172724'
       c.lineWidth = 3
       c.fillStyle = '#aff5cf'
@@ -128,6 +164,12 @@ export function streetMap(canvas) {
       c.fillStyle = '#26504d'
       c.fillRect(-5, -7, 10, 5)
       c.fillRect(-5, 4, 10, 5)
+      c.restore()
+    }
+    if (state.scout) {
+      marker(X(state.scout), Z(state.scout))
+      dot(13, '#091e26')
+      dot(9, '#89faff')
       c.restore()
     }
     const bound = Math.max(1, Math.abs(X(goal)) / 155, Math.abs(Z(goal)) / 155)
@@ -173,6 +215,6 @@ export function streetMap(canvas) {
     c.textAlign = 'center'
     c.fillText('N', 0, 7)
     c.restore()
-    frame = { x: p.x, z: p.z, yaw: p.yaw, goal, job }
+    frame = { scouting: !!state.scout, x: p.x, z: p.z, yaw: p.yaw, goal, job }
   }
 }

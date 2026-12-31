@@ -130,8 +130,22 @@ export function pedestrians(scene, wardrobes, shadow, animate) {
         const offset = side * (dir > 0 ? 7.59 : 8.25)
         x = cross ? along : offset
         z = cross ? offset : along
-        if (!cross && side < 0 && along > 10 && along < 20.6) x = -7.13
-        if (!cross && side > 0 && along > 10 && along < 18.7) x = 7.32
+        // Keep the moving lanes inside the line of colonnade posts and
+        // flower stalls. Ease out around the trees at the end of each terrace.
+        if (cross && along > 0) z = side * (dir > 0 ? 7.23 : 7.81)
+        if (!cross && along > 0) {
+          const terrace = 1 - smoothstep(along, 17.75, 19.73)
+          const open = side < 0 ? 7.15 : 7.33
+          x = side * (open * terrace + Math.abs(offset) * (1 - terrace))
+        }
+        if (!(cross && along > 0)) {
+          const trees = Math.max(
+            1 - smoothstep(Math.abs(Math.abs(along) - 20), 0.36, 1.78),
+            1 - smoothstep(Math.abs(Math.abs(along) - 44), 0.36, 1.78),
+          )
+          if (cross) z += side * trees * 0.54
+          else x += side * trees * 0.54
+        }
         yaw =
           (cross ? PI / 2 : 0) +
           (dir * corner < 0 ? PI : 0) +

@@ -1,3 +1,7 @@
+import { silk } from '../src/scarf.js'
+import { echoMaterial } from '../src/double.js'
+import { tapestryMaterial } from '../src/passage.js'
+import { coachwork } from '../src/convoy.js'
 import * as T from 'three'
 import { wardrobeMaterials } from '../src/wardrobe.js'
 import { pennantMaterial } from '../src/terrace.js'
@@ -78,7 +82,10 @@ export function verify() {
   leaves.setColorAt(0, new T.Color(0xa77413))
   leaves.receiveShadow = true
   const spray = new T.Points(panel, sprayMaterial(time, { value: 13 }, { value: new T.Vector2(32, 32) }))
-  scene.add(leaves, spray)
+  const banner = new T.InstancedMesh(panel, tapestryMaterial(t, time), 1)
+  const coach = new T.Mesh(panel, new T.MeshPhysicalMaterial({ clearcoat: 1 }))
+  coachwork(coach.material).value = 2
+  scene.add(leaves, spray, banner, coach, new T.Mesh(panel, silk(maps)), new T.Mesh(panel, echoMaterial()))
   const probe = new T.WebGLCubeRenderTarget(16)
   new T.CubeCamera(0.1, 12, probe).update(renderer, scene)
   samples[0].envMap = probe.texture

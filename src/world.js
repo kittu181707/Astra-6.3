@@ -1,3 +1,10 @@
+import { flock } from './square.js'
+import { market } from './market.js'
+import { runner } from './double.js'
+import { salon } from './salon.js'
+import { passage } from './passage.js'
+import { showcases } from './collection.js'
+import { motorPool } from './convoy.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { staticBatches } from './sectors.js'
@@ -81,6 +88,7 @@ export async function createWorld(canvas, progress = () => {}) {
     ...names.map((n) => tex.loadAsync('./' + n + '.webp')),
     tex.loadAsync('./safe.webp'),
   ])
+  maps.twilight = { value: 0 }
   textures.forEach((t, i) => {
     t.anisotropy = 4
     if (i <= 2 || i === 8 || names[i].endsWith('Diffuse')) t.colorSpace = T.SRGBColorSpace
@@ -93,9 +101,10 @@ export async function createWorld(canvas, progress = () => {}) {
   scene.backgroundIntensity = 0.94
   scene.environmentIntensity = 0.36
   scene.fog = new T.FogExp2(0x9eafbe, 0.00233)
-  scene.add(new T.HemisphereLight(0xd2e6ff, 0xc9b6a5, 1.27))
+  const hemi = new T.HemisphereLight(0xd2e6ff, 0xd4b5a1, 1.08)
+  scene.add(hemi)
   const sun = new T.DirectionalLight(0xffe3ba, 4.71)
-  sun.position.set(53, 121, 94.65)
+  sun.position.set(-42, 110, -127)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   Object.assign(sun.shadow.camera, { left: -74, right: 74, bottom: -73, top: 84, near: 0.2, far: 290 })
@@ -205,15 +214,8 @@ export async function createWorld(canvas, progress = () => {}) {
     brass = 0xdb9950
   const vaults = [],
     streetFurniture = []
-  const ingot = new RoundedBoxGeometry(1, 1, 1, 2, 0.066)
+
   const steel = mat({ color: 0x253033, roughness: 0.39, metalness: 0.58 })
-  const gold = mat({
-    color: 0xfed355,
-    metalness: 0.7,
-    roughness: 0.21,
-    emissive: 0xda7911,
-    emissiveIntensity: 0.42,
-  })
   const safeFace = mat({
     map: textures[8],
     emissiveMap: textures[8],
@@ -293,20 +295,7 @@ export async function createWorld(canvas, progress = () => {}) {
     door.add(slab, face)
     scene.add(door)
     const lever = interior.equip(door)
-    const bars = new T.InstancedMesh(ingot, gold, 18)
-    let n = 0
-    for (let j = 0; j < 2; j++)
-      for (let i = 0; i < 3; i++)
-        for (let k = 0; k < 4 - i; k++) {
-          const u = (k - (3 - i) / 2) * 0.374
-          o.rotation.set(0, a + 0.02 * k, 0)
-          o.scale.set(0.351, 0.15, 0.67)
-          o.position.set(x + sz * u - 4.78 * sx, 0.43 + j + i * 0.16, z - sx * u - 4.78 * sz)
-          o.updateMatrix()
-          bars.setMatrixAt(n++, o.matrix)
-        }
-    scene.add(bars)
-    vaults.push({ door, bars, lever, a, s })
+    vaults.push({ door, lever, a, s, current: false })
     part(0, 3.699, -3, 2, 0.04, 0.55, 0xffe1ae, glow)
   }
   const trim = new RoundedBoxGeometry(1, 1, 1, 1, 0.048)
@@ -617,13 +606,15 @@ export async function createWorld(canvas, progress = () => {}) {
             place(k, i + s * 8, (x, z) => box(x, 0.006, z, 0.46, 0.009, 2.43, 0xd2c9b1, roadPaint, a))
           for (let side of [-1, 1]) {
             place(side * 6.54, i + s * 10.93, lamp)
-            place(side * 7.16, i + s * 20, tree)
+            place(side * 7.16, i + s * 20, (x, z) => {
+              if (x < 12 || x > 52 || Math.abs(z) > 9) tree(x, z)
+            })
             if (s > 0) place(side * 6.56, i + s * 32, lamp)
           }
         }
     }
   for (const [x, z] of [
-    [6.73, 28.2],
+    [6.73, 24.38],
     [-6.73, 36.9],
     [6.97, -27.8],
     [-6.8, -35],
@@ -666,6 +657,40 @@ export async function createWorld(canvas, progress = () => {}) {
     picture,
     streetFurniture,
   })
+  market({
+    add,
+    box,
+    beam,
+    pole,
+    iron,
+    stone,
+    plane,
+    shadow,
+    glow,
+    streetFurniture,
+    rand,
+    planterLeaf,
+    picture,
+  })
+  const roof = passage({
+    add,
+    box,
+    beam,
+    pole,
+    plane,
+    iron,
+    stone,
+    glass,
+    glow,
+    streetFurniture,
+    avenue,
+    shadow,
+    wind,
+    rand,
+    planterLeaf,
+    blossoms,
+    picture,
+  })
   batch()
   for (let i = -12; i <= 12; i++) {
     const h = 8 + rand() * 11
@@ -701,11 +726,12 @@ export async function createWorld(canvas, progress = () => {}) {
   probeCamera.update(renderer, scene)
   road.material = asphalt
   baseRoad.dispose()
-  glass.envMap = iron.envMap = asphalt.envMap = probe.texture
-  glass.needsUpdate = iron.needsUpdate = true
+  roof.envMap = glass.envMap = iron.envMap = asphalt.envMap = probe.texture
+  roof.needsUpdate = glass.needsUpdate = iron.needsUpdate = true
   const animate = motion(tracks)
   const hero = createThief(tailoring, maps, animate)
   scene.add(hero.root)
+  const double = runner(scene, hero, animate)
   const wander = pedestrians(scene, crowd, shadow, animate)
   const cast = movingShadows(scene, renderer, sun)
   const contact = new T.Mesh(plane, shadow)
@@ -718,6 +744,7 @@ export async function createWorld(canvas, progress = () => {}) {
     if (part.material?.metalness > 0.38) part.material.envMap = probe.texture
   })
   scene.add(car.root)
+  const birds = flock(scene, shadow, rand)
   const air = boulevardAir(scene, car.root, wind, screen, rand)
   const shade = new T.Mesh(plane, shadow)
   shade.scale.set(4.2, 8.6, 1)
@@ -806,13 +833,43 @@ export async function createWorld(canvas, progress = () => {}) {
     for (const mesh of blocks) mesh.instanceMatrix.needsUpdate = true
   }
   const routes = escapeRoutes(scene, picture)
-  function setup(job) {
+  const prizes = showcases(scene, picture, probe.texture, radial)
+  const pool = motorPool(scene, car, hero, probe.texture, shadow, picture, radial, lampInside)
+  function select(job) {
+    prizes.select(job)
+    lampInside.intensity = 10
+    lampInside.color.set(0xffce8d)
     lampInside.position.set(Math.sign(job.target.x) * 11.9, 2.82, job.target.z)
     for (let room of vaults) {
       room.door.rotation.y = room.a
       room.lever.rotation.z = 0
-      room.bars.visible = room.s === job.target
+      room.current = room.s === job.target
     }
+  }
+  function setup(job, career) {
+    select(job)
+    pool.outfit(career)
+    birds.reset()
+    // Keep sun direction fixed for the shared shadow map. Shift the ratio
+    // of sky, warm direct light and practical lights between contracts.
+    const dusk = job.dusk
+    hemi.color.set(dusk ? 0x94b6ff : 0xd5e6ff)
+    hemi.groundColor.set(dusk ? 0xb88f89 : 0xceaf94)
+    hemi.intensity = dusk ? 0.85 : 1.11
+    sun.color.set(dusk ? 0xffac78 : 0xffdfaf)
+    sun.intensity = dusk ? 1.36 : 5.19
+    scene.fog.color.set(dusk ? 0x626d91 : 0xacc1d1)
+    scene.fog.density = dusk ? 0.00265 : 0.00218
+    scene.backgroundIntensity = dusk ? 0.22 : 1.02
+    scene.environmentIntensity = dusk ? 0.185 : 0.344
+    for (const m of shopsMat) m.emissiveIntensity = dusk ? 0.69 : 0.24
+    for (const m of [glass, iron, asphalt, car.panel, roof]) {
+      m.userData.noon ??= m.envMapIntensity
+      m.envMapIntensity = m.userData.noon * (dusk ? 0.46 : 1)
+    }
+    aureole.opacity = dusk ? 0.455 : 0.189
+    maps.twilight.value = Number(dusk)
+    lens.twilight.value = Number(dusk)
     let n = -4
     for (let p of props) {
       p.active = true
@@ -835,16 +892,19 @@ export async function createWorld(canvas, progress = () => {}) {
     wind.value = t
     air(state.auto, state.speed, profile === 2)
     tip.visible = state.stage === 0
-    wander(dt, state.stage === 3 ? state.auto : hero.root.position)
+    prizes.frame(t, state)
+    pool.frame(t, state)
+    double(state.scout || state.guide)
+    birds.update(t, dt, state.driving ? state.auto : hero.root.position)
+    wander(dt, state.driving ? state.auto : hero.root.position)
     contact.visible = hero.root.visible
     contact.position.copy(hero.root.position)
     contact.position.y += 0.018
     for (let room of vaults)
-      if (room.bars.visible && state.stage >= 2) {
+      if (room.current && state.stage >= 2) {
         const unlatch = T.MathUtils.smoothstep(state.opened, 0, 0.31)
         room.lever.rotation.z = ((-2 * PI) / 3) * unlatch
         room.door.rotation.y = room.a - 1.92 * T.MathUtils.smootherstep(state.opened, 0.19, 0.88)
-        if (state.opened > 1.6) room.bars.visible = false
       }
     routes.show(state.stage === 3)
     car.root.position.set(
@@ -861,6 +921,7 @@ export async function createWorld(canvas, progress = () => {}) {
       state.auto.z,
     )
     car.root.rotation.y = -state.auto.yaw
+    car.body.rotation.x = T.MathUtils.damp(car.body.rotation.x, state.accel * 0.034, 7, dt)
     car.body.rotation.z = T.MathUtils.damp(car.body.rotation.z, state.steer * state.speed * 0.003, 6, dt)
     car.back.color.set(state.brake ? 0xff6135 : 0xff2810).multiplyScalar(state.brake ? 5.4 : 1.41)
     car.wheels.forEach((w) => {
@@ -953,5 +1014,40 @@ export async function createWorld(canvas, progress = () => {}) {
     }
     lens.draw(scene, focus)
   }
-  return { camera, render, setup, tick, props, traffic, streetFurniture, resize, renderer, hero }
+  let gallery
+  function display(rect, subject, c, dt) {
+    gallery ??= salon({
+      renderer,
+      hero,
+      car,
+      prizes,
+      pool,
+      probe: probe.texture,
+      shadow,
+      radial,
+      maps,
+      picture,
+    })
+    if (subject.type === 'car') {
+      air(car.root.position, 0, true)
+      car.back.color.set(0xff2810).multiplyScalar(1.41)
+    }
+    gallery.draw(rect, subject, c, dt)
+  }
+  return {
+    camera,
+    render,
+    display,
+    setup,
+    select,
+    retarget: (job) => routes.setup(job),
+    impulse: v,
+    tick,
+    props,
+    traffic,
+    streetFurniture,
+    resize,
+    renderer,
+    hero,
+  }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { nearCar } from './streets.js'
 import { shops } from './rules.js'
 
 const { clamp, damp, smoothstep } = T.MathUtils
@@ -18,8 +19,9 @@ function obstructed(x, y, z, furniture, car) {
     if (abs(x) > 13.89 && shops.some((s) => abs(s.z - z) < 1.22) && y < 2.5) return true
   }
   if (lane(x) > 7.93 && lane(z) > 7.93 && y > 2.75) return true
-  if (abs(x - car.x) < 1.23 && abs(z - car.z) < 2.46 && y < 1.54) return true
-  for (const b of furniture) if ((x - b.x) ** 2 + (z - b.z) ** 2 < 0.0784) return true
+  if (nearCar({ x, z }, car, 0.25) && y < 1.54) return true
+  for (const b of furniture)
+    if ((x - b.x) ** 2 + (z - b.z) ** 2 < ((b.radius ?? 0.21) + 0.07) ** 2) return true
   return false
 }
 // Keep the near plane inside the street or room. A shorter arm reacts

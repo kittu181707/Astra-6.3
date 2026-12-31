@@ -80,7 +80,7 @@ const composite =
   common +
   `
 uniform sampler2D air;
-uniform float quality, focus;
+uniform float quality, focus, twilight;
 float contact(float d,vec2 delta){
   float a=d-eyeDepth(coord+delta),b=d-eyeDepth(coord-delta);
   // Symmetric taps reject smooth slopes on the street and building faces.
@@ -152,10 +152,14 @@ void main(){
  }
  float veil=1.-exp(-.0042*min(range,156.));
  vec3 skylight=mix(vec3(.278,.367,.457),vec3(.68,.664,.612),pow(sunward,4.));
+ skylight=mix(skylight,vec3(.157,.203,.386),.74*twilight);
  rgb=mix(rgb,skylight,veil*.44*(1.-smoothstep(360.,500.,d)));
- float forwardLobe=.011+.04*pow(sunward,5.)+.26*pow(sunward,29.);
+ float forwardLobe=(.009+.083*pow(sunward,5.)+.28*pow(sunward,29.))*(1.-.5*twilight);
+ // Only the sky receives a solar disc, so roofs naturally occlude it.
+ float sky=step(zFar*.994,d);
+ rgb+=sky*(1.-twilight)*vec3(1.,.81,.51)*(smoothstep(.9993,.99994,sunward)*6.+.45*pow(sunward,33.));
  rgb+=vec3(1.,.833,.668)*forwardLobe*haze.a*min(1.,range*.149);
- rgb+=haze.rgb*vec3(.051,.05,.046);
+ rgb+=haze.rgb*vec3(.056,.051,.048)*(1.+.48*twilight);
  // A soft optical falloff and a cooler toe, keeping the sunlit stone warm.
  vec2 xy=coord*2.-1.;
  rgb*=1.-.26*smoothstep(.23,1.73,dot(xy,xy));
@@ -182,6 +186,7 @@ export function daylight(renderer, camera, sun) {
     frame: wrap(colour.texture),
     sceneZ: wrap(depthTexture),
     quality: wrap(1),
+    twilight: wrap(0),
     focus: wrap(0),
     threshold: wrap(hdr ? 1.02 : 0.67),
     texel: wrap(new T.Vector2()),
@@ -241,5 +246,5 @@ export function daylight(renderer, camera, sun) {
     renderer.setRenderTarget(null)
     renderer.render(finish, camera2D)
   }
-  return { resize, draw }
+  return { resize, draw, twilight: uniforms.twilight }
 }

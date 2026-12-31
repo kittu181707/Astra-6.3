@@ -21,7 +21,7 @@ export function leafMaterial(maps, wind) {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-      vec3 dl=normalize(mat3(viewMatrix)*vec3(.53,1.21,.9465));
+      vec3 dl=normalize(mat3(viewMatrix)*vec3(-.42,1.1,-1.27));
       float scatter=pow(max(0.,dot(dl,-normalize(vViewPosition))),3.);
       float direct=clamp(dot(reflectedLight.directDiffuse,vec3(.33))*4.,0.,1.);
       outgoingLight+=diffuseColor.rgb*vec3(.72,1.,.41)*(.085+scatter*(.42+direct*.94));

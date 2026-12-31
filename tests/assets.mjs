@@ -1,6 +1,13 @@
 // Static asset and renderer data checks. No app, event loop, input, or play session.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { flock } from '../src/square.js'
+import { market } from '../src/market.js'
+import { runner } from '../src/double.js'
+import { motorPool } from '../src/convoy.js'
+import { salon } from '../src/salon.js'
+import { collection } from '../src/collection.js'
+import { passage } from '../src/passage.js'
 import * as T from 'three'
 import { unpack } from '../src/wardrobe.js'
 import { prepareCitizen } from '../src/passersby.js'
@@ -11,6 +18,64 @@ import { grandTourer } from '../src/car.js'
 import { motion } from '../src/motion.js'
 import { staticBatches } from '../src/sectors.js'
 import { resolution, adaptiveResolution } from '../src/profiles.js'
+{
+  const picture = () => new T.Texture()
+  const pieces = collection(picture, new T.CubeTexture())
+  assert.equal(pieces.length, 5)
+  for (const item of pieces) {
+    const bounds = new T.Box3().setFromObject(item)
+    const size = bounds.getSize(new T.Vector3())
+    assert.ok(size.x > 0.2 && size.x < 1 && size.y > 0.2 && size.y < 0.8 && size.z < 0.9)
+    item.traverse((mesh) => {
+      if (!mesh.isMesh) return
+      const g = mesh.geometry
+      assert.ok(!g.index && g.attributes.position.count % 3 === 0)
+      for (const att of Object.values(g.attributes)) assert.ok(att.array.every(Number.isFinite))
+    })
+  }
+  let count = 0
+  const add = (g, m, ...values) => {
+    assert.ok(g && m && values.every(Number.isFinite))
+    assert.ok(values.slice(3, 6).every((x) => x > 0))
+    count++
+  }
+  const dummy = new T.MeshStandardMaterial()
+  const base = new T.BoxGeometry()
+  const assets = {
+    add,
+    box: (...args) => add(base, dummy, ...args.slice(0, 7)),
+    beam: (a, b, r) => {
+      assert.ok(a.distanceTo(b) > 0 && r > 0)
+    },
+    pole: base,
+    plane: base,
+    iron: dummy,
+    stone: dummy,
+    glass: dummy,
+    glow: dummy,
+    streetFurniture: [],
+    avenue: { dial: base, ring: base, clockFace: dummy },
+    shadow: dummy,
+    wind: { value: 0 },
+    rand: () => 0.5,
+    planterLeaf: dummy,
+    blossoms: base,
+    picture,
+  }
+  passage(assets)
+  assert.ok(count > 500)
+  const start = count
+  market(assets)
+  assert.ok(count > start + 500)
+  const birds = new T.Group()
+  flock(birds, dummy, assets.rand)
+  assert.equal(birds.children.length, 3)
+  for (const mesh of birds.children) {
+    assert.ok(mesh.isInstancedMesh)
+    assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+  }
+  console.log('Jewels, arcade, market and bird geometry checked')
+}
 function bytes(name) {
   const file = readFileSync(new URL('../public/' + name, import.meta.url))
   return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)
@@ -102,13 +167,35 @@ for (const name of ['tailor', 'person0', 'person1', 'person2', 'person3']) {
   // asset check independent of browser texture uploads and canvas APIs.
   const placeholder = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   const maps = Object.fromEntries(
-    ['quiff', 'quiff-n', 'oxford', 'tailoring', 'portrait', 'tweed', 'tweed-n', 'marble'].map((k) => [
-      k,
-      placeholder,
-    ]),
+    ['quiff', 'quiff-n', 'oxford', 'tailoring', 'portrait', 'tweed', 'tweed-n', 'marble', 'patina'].map(
+      (k) => [k, placeholder],
+    ),
   )
   const { root } = createThief(bytes('tailor.bin'), maps)
   const picture = () => placeholder
+  const library = new T.Group()
+  runner(library, { root }, () => {})
+  assert.equal(root.getObjectByName('suit').geometry, library.getObjectByName('suit').geometry)
+  assert.notEqual(root.getObjectByName('suit').skeleton, library.getObjectByName('suit').skeleton)
+  assert.ok(salon({ picture, maps, radial: placeholder, shadow: new T.MeshBasicMaterial() }).draw)
+  const garage = new T.Group()
+  const coupe = grandTourer()
+  const controls = motorPool(
+    garage,
+    coupe,
+    { root },
+    new T.CubeTexture(),
+    new T.MeshBasicMaterial(),
+    picture,
+    placeholder,
+    new T.PointLight(),
+  )
+  assert.ok(controls.outfit && controls.frame)
+  assert.ok(
+    root.getObjectByName('suit').material.userData.dye.value.isColor ||
+      root.getObjectByName('suit').material.userData.dye.value.isVector3,
+  )
+  assert.equal(garage.children.filter((child) => child.isGroup && child.visible === false).length, 3)
   const fixtures = new T.Group()
   const lock = vaultArt({ picture, maps, steel: new T.MeshStandardMaterial() })
   lock.equip(fixtures)
@@ -116,6 +203,7 @@ for (const name of ['tailor', 'person0', 'person1', 'person2', 'person3']) {
   for (const [collection, label] of [
     [root, 'Outfit'],
     [fixtures, 'Fittings'],
+    [garage, 'Patrol and crew cars'],
   ]) {
     let triangles = 0
     collection.updateMatrixWorld(true)
@@ -204,6 +292,13 @@ for (const detailed of [false, true]) {
   assert.ok(shift.observe(0.05) < 1)
   shift.reset()
   assert.equal(shift.observe(0.8), undefined)
+  shift.reset()
+  let quality = 1
+  for (let i = 0; i < 12; i++) quality = shift.observe(0.24) ?? quality
+  assert.equal(quality, 0.68)
+  assert.equal(resolution(1920, 1080, 1, 0, quality).reflection, 0)
+  for (let i = 0; i < 210; i++) quality = shift.observe(0.012) ?? quality
+  assert.ok(quality > 0.68)
   for (const [mode, budget] of [2600000, 4210000, 1260000].entries()) {
     for (const [x, y] of [
       [3840, 2160],

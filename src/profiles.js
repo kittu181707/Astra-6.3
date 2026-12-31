@@ -17,14 +17,24 @@ export function adaptiveResolution() {
   let scale = 1,
     fast = 0,
     slow = 0,
+    stalled = 0,
     total = 0,
     n = 0
   const reset = () => {
     scale = 1
-    fast = slow = total = n = 0
+    fast = slow = total = n = stalled = 0
   }
   const observe = (dt) => {
-    if (!(dt > 0) || dt > 0.2) return
+    if (!Number.isFinite(dt) || dt <= 0) return
+    // A single upload or a tab switch should not cost resolution. Repeated
+    // long frames, however, must be able to turn the reflection pass off.
+    stalled = dt > 0.085 ? stalled + 1 : 0
+    if (stalled >= 6) {
+      fast = slow = total = n = stalled = 0
+      if (scale <= 0.68) return
+      return (scale = Math.max(0.68, scale - 0.16))
+    }
+    if (dt > 0.2) return
     total += dt
     if (++n < 42) return
     const avg = total / n

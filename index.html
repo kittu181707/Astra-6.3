@@ -20,14 +20,17 @@
       <section class="title">
         <div class="kicker"><i></i> A PARIS HEIST</div>
         <h1>Rue <em>d’Or</em></h1>
-        <p>Crack the safe. Take the gold. Disappear.</p>
+        <p id="subtitle"></p>
         <nav>
           <button class="gold" id="start">Begin heist <i data-i="arrow"></i></button>
-          <button class="outline" id="help"><i data-i="book"></i> How to play</button>
+          <button class="outline" id="club">Safehouse</button>
+          <button id="help" aria-label="How to play and graphics settings" title="How to play and graphics">
+            <i data-i="book"></i>
+          </button>
         </nav>
         <div id="loading" role="status" aria-live="polite" hidden>Setting the scene…</div>
       </section>
-      <footer><i data-i="cup"></i><span>PERSONAL BEST</span><strong id="best">—</strong></footer>
+      <footer><i data-i="cup"></i><span id="rank">ROOKIE</span><strong id="best">—</strong></footer>
     </main>
     <aside>
       <button id="camera" aria-label="Change camera distance" title="Change camera distance (V)" hidden>
@@ -42,18 +45,21 @@
         <div class="kicker" id="chapter"></div>
         <h2 id="goal"></h2>
         <small id="tip"></small>
+        <div id="take"></div>
       </section>
       <div id="clock"></div>
+      <div id="wanted" hidden></div>
+      <button id="call" hidden></button>
       <div id="marker">
         <div><i data-i="diamond"></i></div>
         <span></span>
       </div>
 
       <button id="action" class="gold" hidden></button>
-      <div id="mapbox">
+      <button id="mapbox" aria-label="Plan escape route">
         <canvas width="360" height="360" id="map"></canvas>
-        <div id="place">PARIS &nbsp; · &nbsp; VIIᵉ</div>
-      </div>
+        <div id="place">M &nbsp; · &nbsp; PLAN EXIT</div>
+      </button>
       <div id="message"></div>
       <div id="controls"></div>
       <div id="speed"></div>
@@ -62,7 +68,21 @@
         <button id="sprint">RUN</button>
       </section>
     </div>
-    <div id="shade" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
+    <div id="shade" hidden>
+      <div
+        id="showfloor"
+        tabindex="0"
+        role="group"
+        aria-label="3D display. Drag or use left and right arrow keys to rotate."
+      >
+        <div>
+          <div class="kicker" id="caption"></div>
+          <h2 id="piece"></h2>
+          <small id="spin">Drag to rotate</small>
+        </div>
+      </div>
+      <section id="panel" role="dialog" aria-modal="true"></section>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

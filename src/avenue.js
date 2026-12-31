@@ -270,5 +270,5 @@ export function architecture({ add, box, beam, plane, pole, stone, iron, glass, 
   }
   blade(8.59, -10.66, 'HÔTEL', '#8c231d', 6.1)
   blade(-8.69, 32.19, 'CINÉMA', '#193539', 6.19)
-  return { bay, skyline }
+  return { bay, skyline, dial, clockFace, ring }
 }

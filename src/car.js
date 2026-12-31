@@ -467,5 +467,5 @@ export function grandTourer(paint = 0x154138, detail = true) {
       for (const g of list) g.dispose()
     })
   }
-  return { root, body, wheels, back }
+  return { root, body, wheels, back, panel }
 }
