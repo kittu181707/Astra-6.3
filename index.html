@@ -10,8 +10,11 @@
     <title>Rue d’Or — A Paris Heist</title>
     <link rel="icon" href="./mark.svg" />
     <link rel="preload" href="./cover.webp" as="image" />
-    <script type="module" crossorigin src="./assets/index-CMXNI13W.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BYJTn1VF.css">
+    <script type="module" crossorigin src="./assets/index-D7hXrnSB.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-core-DCvRgwWx.js">
+    <link rel="modulepreload" crossorigin href="./assets/three-webgl-BtfHyUlK.js">
+    <link rel="modulepreload" crossorigin href="./assets/three-addons-D-b6VX7R.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-DhH_-S18.css">
   </head>
   <body>
     <canvas id="view"></canvas>
@@ -27,7 +30,7 @@
           <button class="gold" id="start">Begin heist <i data-i="arrow"></i></button>
           <button class="outline" id="help"><i data-i="book"></i> How to play</button>
         </nav>
-        <div id="loading" hidden>Setting the scene…</div>
+        <div id="loading" role="status" aria-live="polite" hidden>Setting the scene…</div>
       </section>
       <footer><i data-i="cup"></i><span>PERSONAL BEST</span><strong id="best">—</strong></footer>
     </main>
