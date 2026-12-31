@@ -1,12 +1,12 @@
 # Last Checkout
 
-[Play the night shift](https://kittu181707.github.io/Astra-6.3/last-checkout/)
+[Play Last Checkout on ChatGPT Sites](https://last-checkout-night-shift.workspace-023232.chatgpt.site) · [GitHub Pages mirror](https://kittu181707.github.io/Astra-6.3/last-checkout/)
 
 Midnight at Bell’s Market. The doors lock behind Mara and the empty till prints her name. Every item on her three shopping lists cuts the lights in a department. The Clerk can only catch her in the dark. The red notes on the receipts come from somebody who was shopping here in 1978.
 
 Collect each list and cross the green line at checkout. After the third list you can leave alone with your points or try to free the Clerk. Bring the golden pineapple back through the blackout and both timecards punch out for double the score. Fail and the store keeps your payout.
 
-Each UTC day has a new six-digit order. A shared order and night give everyone the same lists in the same store. You can retry immediately, pick a random order, or move on to a harder night. The end screen can copy a link with your order, night and score to beat. Times, best scores and the Clerk’s fate are kept in your browser for each of your last 256 orders.
+Midnight UTC brings a new six-digit order. A shared order and night give everyone the same lists in the same store. You can retry immediately, pick a random order, or move on to a harder night. The end screen can copy a link with your order, night and score to beat. Times, best scores and the Clerk’s fate are kept in your browser for each of up to 256 order and night combinations.
 
 ## Controls
 
@@ -23,6 +23,12 @@ Each UTC day has a new six-digit order. A shared order and night give everyone t
 | Mute | M | Sound button |
 
 Designed for a desktop browser with WebGPU and hardware acceleration. Use headphones for directional cues. Settings include a separate Clerk volume control, an intercom switch, softer sudden effects and reduced motion.
+
+## Deployment
+
+Both public links serve the same `dist/` build. Publish updates to the existing Last Checkout site and the `last-checkout/` directory on the `gh-pages` branch. Keep the URLs stable so shared orders keep working. Personal results are stored separately on each domain.
+
+After deployment, verify the full set of hosted assets with `node tools/verify.mjs https://last-checkout-night-shift.workspace-023232.chatgpt.site/` and `node tools/verify.mjs https://kittu181707.github.io/Astra-6.3/last-checkout/`. These checks fetch files without starting a shift.
 
 ## Build
 
