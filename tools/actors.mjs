@@ -1,3 +1,4 @@
+import {tailor,trimCoat,features} from './wardrobe.mjs'
 import {apparition} from './apparition.mjs'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync as read} from 'node:fs'
@@ -86,6 +87,7 @@ function basket(){
 function shopper(){
  group('Mara, stock crew',4)
  const source=JSON.parse(gunzipSync(read('art/rider.json.gz')))
+    .map(mesh=>['coat','denim'].includes(mesh[0])?tailor(mesh):mesh)
  const palette={
     denim:tint('#788ab0',13,'suit',1.06),
     coat:tint('#ffb024',14,'suit'),
@@ -102,7 +104,16 @@ function shopper(){
          v[7]=Math.max(.01,Math.min(.99,(v[7]*1024-174)/620))
       }
    }
-   raw(vs,ix,key==='face'?tint('#deb999',12,'skin'):m)
+   if(key==='gloves'){
+      for(const a of vs){
+        // Curl the tips beneath the trolley's tubular rubber grip.
+        const w=Math.min(1,Math.max(0,(.608-a[2])/.09))
+        a[1]-=.027*w
+        a[2]+=.047*w*w
+      }
+   }
+   const material=key==='face'?tint('#efc3a6',12,'skin'):m
+   raw(vs,ix,key==='coat'||key==='denim'?(v=>dim(material,v[8])):material)
  }
  // Sew reflective trim onto the actual contour of the jacket, using a clipped
  // strip of its triangles. The lower edge is edged in saffron thread.
@@ -117,7 +128,7 @@ function shopper(){
    }
    return out
  }
- for(const [a,b,m]of [[1.315,1.37,tint('#ccd5c5',26)],[1.309,1.315,'#643b1b'],[1.37,1.376,'#643b1b'],[1.004,1.017,'#c97b1a']]){
+ for(const [a,b,m]of [[1.326,1.362,tint('#dbd4ab',26)],[1.316,1.326,tint('#86371b',42)],[1.362,1.367,tint('#482412',42)],[1.303,1.312,tint('#e0ab62',42)],[1.004,1.017,'#c97b1a']]){
    for(let i=0;i<faces.length;i+=3){
       const f=clip(clip([v[faces[i]],v[faces[i+1]],v[faces[i+2]]],a,1),b,-1)
       if(f.length<3)continue
@@ -125,21 +136,7 @@ function shopper(){
       for(let j=2;j<indices.length;j++)tri(indices[0],indices[j-1],indices[j])
    }
  }
- // Clothing details. The short hair tie and utility radio stay visible from behind.
- for(let side of sides){
-   const x=side*.177,z=1.03+side*.041
-   box([x,.234,z+.05],[.082,.052,.025],grip,.009)
-   box([x,.246,z+.064],[.045,.014,.011],ivory,.003)
- }
- at([-.184,1.034,1.194],-.49,()=>{
-    box(zero,[.085,.142,.044],rubber,.009)
-    for(let j=0;j<5;j++)box([0,j*.009,.025],[.065,.003,.006],steel)
-    rod([-.022,.067,0],[-.022,.18,0],.0054,black)
-    face([.021,.052,.024],.019,.008,tint('#56d577',10))
- },.08)
- // Hair cards on the model are supported by a dark scalp and a tied-back tail.
- oval([0,1.663,.833],[.083,.099,.093],tint('#301f18',13),18,10)
- oval([0,1.694,.924],[.036,.036,.043],grip,14,7)
+ trimCoat(source.find(a=>a[0]==='coat'))
+ features()
 }
-const ivory=tint('#eee3c4',4)
 export function actors(){basket();shopper();apparition()}

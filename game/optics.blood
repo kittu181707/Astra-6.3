@@ -1,0 +1,51 @@
+namespace checkout
+
+priv struct Rect { x: f64, z: f64, w: f64, d: f64, h: f64 }
+
+// Distance (in units of the unnormalised direction) to the first occluder.
+// The same fixture footprints drive camera clearance and the cart's light field.
+priv fn span(walls: Vec<Rect>, x: f64, z: f64, dx: f64, dz: f64, radius: f64, height: f64, limit: f64) -> f64 {
+    let ix = 1.0/(if dx.abs() < 0.000001 { 0.000001 } else { dx })
+    let iz = 1.0/(if dz.abs() < 0.000001 { 0.000001 } else { dz })
+    let stop = limit
+    for i: u64 in 0..walls.len() {
+        let b = walls[i]
+        if b.h < height { continue }
+        let a = (b.x-x)*ix
+        let aw = (b.w+radius)*ix.abs()
+        if a-aw >= stop || a+aw < 0.0 { continue }
+        let c = (b.z-z)*iz
+        let cd = (b.d+radius)*iz.abs()
+        let near = (a-aw).max(c-cd).max(0.0)
+        if near <= (a+aw).min(c+cd) { stop = stop.min(near) }
+    }
+    stop
+}
+
+priv fn fourStops(walls: Vec<Rect>, x: f64, z: f64, fx: f64, fz: f64, side: f64, slope: f64) -> three.Vector4 {
+    let dx = -fz*side
+    let dz = fx*side
+    let ox = x+0.635*fx+dx*0.245
+    let oz = z+0.635*fz+dz*0.245
+    let rx = fx+slope*dx
+    let rz = fz+slope*dz
+    let a = span(walls,ox,oz,rx,rz,0.0,0.81,26.0)
+    let b = span(walls,ox,oz,rx+dx*0.05,rz+dz*0.05,0.0,0.81,26.0)
+    let c = span(walls,ox,oz,rx+dx*0.10,rz+dz*0.10,0.0,0.81,26.0)
+    let d = span(walls,ox,oz,rx+dx*0.15,rz+dz*0.15,0.0,0.81,26.0)
+    three.Vector4.new(a,b,c,d)
+}
+// Sixteen angular depth samples for each of the two headlamps, shared by
+// opaque surfaces, freezer glass, dust and the volumetric scattering integral.
+priv fn focus(look: Finish, walls: Vec<Rect>, x: f64, z: f64, yaw: f64) {
+    let fx = yaw.sin()
+    let fz = -yaw.cos()
+    look.l0.setValue(fourStops(walls,x,z,fx,fz,-1.0,-0.2))
+    look.l1.setValue(fourStops(walls,x,z,fx,fz,-1.0,0.0))
+    look.l2.setValue(fourStops(walls,x,z,fx,fz,-1.0,0.2))
+    look.l3.setValue(fourStops(walls,x,z,fx,fz,-1.0,0.4))
+    look.r0.setValue(fourStops(walls,x,z,fx,fz,1.0,-0.2))
+    look.r1.setValue(fourStops(walls,x,z,fx,fz,1.0,0.0))
+    look.r2.setValue(fourStops(walls,x,z,fx,fz,1.0,0.2))
+    look.r3.setValue(fourStops(walls,x,z,fx,fz,1.0,0.4))
+}

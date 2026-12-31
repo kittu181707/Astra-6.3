@@ -2,7 +2,6 @@
 namespace checkout
 
 priv struct Point { x: f64, z: f64 }
-priv struct Rect { x: f64, z: f64, w: f64, d: f64, h: f64 }
 priv struct Loose { x: f64, z: f64, vx: f64, vz: f64, y: f64, vy: f64, spin: f64, kind: u64 }
 
 const READY: u64 = 0
@@ -16,11 +15,11 @@ const NONE: u64 = 20
 
 priv struct Shift {
     phase: u64, timer: f64, elapsed: f64, night: u64, slip: u64
-    code: u64, rng: u64, goals: Vec<u64>, bag: Vec<bool>, off: Vec<bool>
+    code: u64, rng: u64, goals: Vec<u64>, bag: Vec<bool>, off: Vec<bool>, snag: Vec<f64>
     loc: Vec<Point>, walls: Vec<Rect>, loose: Vec<Loose>
     px: f64, pz: f64, yaw: f64, vx: f64, vz: f64, steer: f64
     speed: f64, lean: f64, drift: f64, sliding: bool, dash: f64, impact: f64, roll: f64
-    cam: f64, lift: f64, arm: f64, pan: f64, glance: f64, look: f64
+    cam: f64, lift: f64, arm: f64, shoulder: f64, pan: f64, glance: f64, look: f64
     nav: Vec<Point>, cost: Vec<f64>, dest: Point, rethink: f64,
     mx: f64, mz: f64, myaw: f64, stalk: f64, freeze: f64, pulse: f64, charge: f64
     total: u64, chain: u64, maxChain: u64, combo: f64, boostCount: u64, mistakes: u64
@@ -55,16 +54,17 @@ priv fn order(seed: u64) -> Vec<u64> {
 priv fn shift(code: u64, night: u64) -> Shift {
     let seed = code + (night-1)*8000000
     let pickup: Vec<bool> = []
-    for i: u64 in 0..19 { pickup.push(false) }
+    let catches: Vec<f64> = []
+    for i: u64 in 0..19 { pickup.push(false); catches.push(-1.0) }
     let dark: Vec<bool> = []
     for i: u64 in 0..9 { dark.push(false) }
     Shift {
         phase: READY, timer: 3.1, elapsed: 0.0, night, slip: 0,
-        code, rng: seed, goals: order(seed), bag: move pickup, off: move dark,
+        code, rng: seed, goals: order(seed), bag: move pickup, off: move dark, snag: move catches,
         loc: stock(), walls: fixtures(), loose: spills(),
         px: -0.5, pz: 21.65, yaw: 0.29, vx: 0.0, vz: 0.0, steer: 0.0,
         speed: 0.0, lean: 0.0, drift: 0.0, sliding: false, dash: 0.0, impact: 0.0, roll: 0.0,
-        cam: 0.29, lift: 0.0, arm: 4.25, pan: 0.0, glance: 0.0, look: 0.0,
+        cam: 0.29, lift: 0.0, arm: 4.25, shoulder: 0.273, pan: 0.0, glance: 0.0, look: 0.0,
         nav: nodes(), cost: paths(), dest: Point { x: 0.0, z: 0.0 }, rethink: 0.0,
         mx: 5.55, mz: 16.12, myaw: -0.83, stalk: 0.0, freeze: 2.4, pulse: 0.0, charge: 1.0,
         total: 0, chain: 0, maxChain: 0, combo: 0.0, boostCount: 0, mistakes: 0,
@@ -172,6 +172,7 @@ priv fn grab(mut s: Shift) {
         return
     }
     s.bag[id] = true
+    s.snag[id] = s.elapsed
     if id < 18 { s.off[id/2] = true }
     s.chain = s.chain + 1
     if s.chain > s.maxChain { s.maxChain = s.chain }
@@ -361,17 +362,18 @@ priv fn chaseCam(mut s: Shift, dt: f64, pan: f64, lift: f64) {
     }
     s.cam = s.cam + wrapAngle(s.yaw+s.pan-s.cam)*(dt*10.6).min(1.0)
     s.lift = mixf(s.lift,s.look,dt*8.0)
-    let dx = -s.cam.sin()
-    let dz = s.cam.cos()
-    let low = 0.0
-    let high = if s.dash > 0.0 { 4.75 } else { 4.25 + s.speed*0.02 }
-    for i: u64 in 0..6 {
-        let d = (low+high)*0.5
-        if clear(s,s.px,s.pz,s.px+dx*d,s.pz+dz*d,0.20,1.55) && (s.pz+dz*d).abs() < 29.4 {
-            low = d
-        } else { high = d }
-    }
-    s.arm = mixf(s.arm,low,dt*5.8).min(low)
+    // Trace the actual off-centre camera. Stop on contact, ease back out.
+    let dx = -s.cam.sin()+s.shoulder*s.cam.cos()
+    let dz = s.cam.cos()+s.shoulder*s.cam.sin()
+    let reach = if s.dash > 0.0 { 4.75 } else { 4.25 + s.speed*0.02 }
+    let height = (1.92+s.lift-0.17).min(1.55)
+    let stop = span(s.walls,s.px,s.pz,dx,dz,0.23,height,reach)
+    if dz > 0.001 { stop = stop.min((29.32-s.pz)/dz) }
+    if dz < -0.001 { stop = stop.min((-29.32-s.pz)/dz) }
+    if dx > 0.001 { stop = stop.min((19.07-s.px)/dx) }
+    if dx < -0.001 { stop = stop.min((-19.07-s.px)/dx) }
+    let safe = stop.max(0.0)
+    s.arm = mixf(s.arm,safe,dt*5.8).min(safe)
 }
 priv fn seconds(night: u64) -> f64 { 154.0-(night.to_f64()-1.0).min(8.0)*8.0 }
 priv fn advance(mut s: Shift, delta: f64, pedal: f64, turn: f64, brake: bool, take: bool, flash: bool, pan: f64, lift: f64, command: u64) {

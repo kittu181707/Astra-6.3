@@ -17,7 +17,12 @@ fn lcSkyPulse(tick: vec4f) -> f32 {
     let dt = fract((t-13.5)/33.7)*33.7;
     return smoothstep(.0,.126,dt)*exp(-1.94*dt)*tick.w;
 }
-fn lcBeam(p: vec3f, beam: vec4f) -> f32 {
+fn lcAperture(z: f32, stops: vec3f) -> f32 {
+    let depth = stops.xy+vec2f(.2)+.009*stops.xy;
+    let fall = 1.-smoothstep(depth,depth+vec2f(.34),vec2f(z));
+    return mix(fall.x,fall.y,stops.z);
+}
+fn lcBeam(p: vec3f, beam: vec4f, stops: vec3f) -> f32 {
     let f = vec2f(sin(beam.z),-cos(beam.z));
     let d = p.xz - beam.xy;
     let z = dot(f,d)-0.635;
@@ -25,7 +30,8 @@ fn lcBeam(p: vec3f, beam: vec4f) -> f32 {
     let r = vec2f((h-0.245)*0.71,p.y-0.88+0.086*z);
     let cone = dot(r,r)/(0.016+0.102*z*z);
     let spot = ((1.-smoothstep(0.18,1.29,cone))*0.57+0.89*exp(-cone*4.2))*smoothstep(-0.025,0.22,z);
-    return (spot+3.7*beam.w) / (1.+dot(d,d)*0.034);
+    // The emergency pulse is an omnidirectional electrical burst.
+    return (spot*lcAperture(z,stops)+3.7*beam.w) / (1.+dot(d,d)*0.034);
 }
 fn lcWindow(p: vec3f) -> f32 {
     let depth = p.x+24.;

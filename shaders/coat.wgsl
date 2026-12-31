@@ -1,4 +1,4 @@
-fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, radiance: vec3f, grit: vec4f, shadow: vec4f, fx: vec4f, lamp: vec4f, clerk: vec4f, tick: vec4f) -> vec3f {
+fn lcCoat(p: vec3f, geom: vec3f, local: vec3f, eye: vec3f, ink: vec4f, art: vec4f, radiance: vec3f, grit: vec4f, shadow: vec4f, fx: vec4f, lamp: vec4f, clerk: vec4f, tick: vec4f) -> vec3f {
     let k = i32(ink.w+0.5);
     if (k==15 && art.a < 0.39) { discard; }
     let v = normalize(eye-p);
@@ -33,9 +33,11 @@ fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, radiance: v
     if (k==14) {
         let cloth = dot(art.rgb,vec3f(.25,.63,.12));
         let fold = clamp(.215+cloth*2.32,.23,1.09);
-        base = vec3f(.82,.52,.125)*fold*(.83+.37*grit.b);
+        let jacket = .96+.03*sin(local.y*1254.)+.03*sin((local.x+local.z)*1024.);
+        let wear = lcHash(floor(local.xy*133.)+floor(local.z*168.));
+        base = vec3f(.98,.612,.143)*fold*jacket*(.894+.142*wear)*ink.r;
     }
-    if (k==15) { base = vec3f(.069,.043,.035)+art.rgb*vec3f(.41,.27,.188); }
+    if (k==15) { base = vec3f(.088,.052,.043)+art.rgb*vec3f(.44,.30,.21); }
     if (k==5 || k==1 || k==0) {
         let stain = smoothstep(.28,.65,grit.b);
         base *= (.53+.46*stain)*(.42+.58*smoothstep(0.,.72,p.y));
@@ -100,7 +102,7 @@ fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, radiance: v
     } else if (k==16) {
         color += base*(.45+1.9*rim);
     } else if (k==26) {
-        color += vec3f(.099,.079,.055)*(.72+.42*rim+fx.y);
+        color += vec3f(.065,.057,.041)*(.76+.36*rim+fx.y);
     } else if (k==12 || k==15 || k==13 || k==14) {
         color += base*rim*(.013+.047*power+.13*flare);
         color += (key*.72+vec3f(.016,.027,.032))*pow(rim,.76)*inCart;
@@ -120,11 +122,19 @@ fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, radiance: v
     }
     // A narrow cold edge holds the silhouette separately from the stock behind it.
     let edge = vec3f(.039,.145,.194)*(rim+.11*max(0.,n.y))*body;
-    color = color*(1.-.65*body)+edge+glow*(.07+rim);
+    color = color*(1.-.62*body)+edge+glow*(.07+rim);
+    if(k==12 && inCart>.5){
+        let sc = smoothstep(1.43,1.55,local.y);
+        color = color*vec3f(1.,.912,.9)+sc*inCart*albedo*vec3f(.12,.079,.053);
+    }
+    if(k==13 && local.y<1.11 && inCart>.51){
+        color += albedo*(.091+.101*rim)*inCart;
+    }
     if (k>=28 && k<=32) {
-        let gritMask = .68+.48*grit.b;
+        let fine = lcHash(floor(local.xy*206.)+floor(local.z*157.));
+        let gritMask = (.69+.47*grit.b)*(.896+.21*fine);
         let pallor = max(0.,dot(n,normalize(vec3f(-.68,.66,.69))));
-        let sculpt = .093+.32*pallor+.092*max(-n.y,0.);
+        let sculpt = .113+.416*pallor+.068*max(-n.y,0.);
         let skin = vec3f(.72,.86,.835)*sculpt;
         let cool = vec3f(.097,.271,.32)*(.16+.84*power);
         let stain = select(vec3f(1.74,1.29,1.14),vec3f(.94,.72,.56),k==32);
@@ -132,12 +142,36 @@ fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, radiance: v
         let scatter = select(.41,1.,k==28||k==32);
         let sideLight = max(0.,dot(n,normalize(vec3f(1.,.51,-.23))));
         let ghostly = cool * (.28*rim+.119*sideLight*sideLight)*scatter;
-        color = albedo*gritMask*(matte+headlights*.197+glow*.36)+ghostly+glow*(.053+rim);
+        color = albedo*gritMask*(matte+headlights*.177+light*.116+glow*.27)+ghostly+glow*(.053+rim);
+        if(k==28 || k==32){
+            let wax = pow(max(.0,dot(viewHalf,n)),37.);
+            let spot = vec3f(.12,.171,.174)*wax;
+            color += spot + albedo*.071*pow(1.-ndv,2.2);
+        }
         if(k==30){ color=color*.18+cool*.039*rim; }
         if(k==31){
             color = mix(vec3f(.011,.063,.087),color,smoothstep(.05,.89,p.y+.16*grit.b));
         }
     }
-    if (k==25) { color = vec3f(2.3,5.2,4.4); }
+    if (k==25) {
+        let pulse = .84+.16*sin(tick.x*4.07+local.x*9.)*tick.w;
+        color = albedo*vec3f(2.36,3.48,3.01)*pulse;
+    }
+    if(k==42){
+        // A raised, stitched cotton patch or striped ankle cuff.
+        let weave = .95+.051*cos(local.y*1485.);
+        color = color*weave+albedo*(.072+.243*power)+.13*key*rim;
+    }
+    if(k==43){
+        let silk = pow(max(.0,dot(viewHalf,n)),24.);
+        color = color*.65 + vec3f(.81,.53,.27)*(.027+.096*silk+.069*rim);
+    }
+    if(k==44){
+        color = albedo*(vec3f(.39,.355,.33)+.37*actor)+light*.016;
+    }
+    if(k==45){
+        let sheen = pow(max(.0,dot(viewHalf,n)),38.);
+        color = albedo*.14+vec3f(.135,.282,.29)*(.31*rim+.041+.37*sheen);
+    }
     return lcHaze(p,eye,color,fx);
 }

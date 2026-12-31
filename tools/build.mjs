@@ -6,7 +6,7 @@ import { resolve, join, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import {version} from './version.mjs'
-import { layout } from './layout.mjs'
+import { layout, stillFixtures } from './layout.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(root)
@@ -64,7 +64,8 @@ if (!probe){
   cpSync('game',join(work,'game'), {recursive:true})
   put('game/data.blood',layout())
 } else {
-  for (const file of ['look.blood','package.blood','mesh.blood']) copy('game/'+file,join(work,'game',file))
+  put('game/data.blood',stillFixtures())
+  for (const file of ['optics.blood','look.blood','package.blood','mesh.blood']) copy('game/'+file,join(work,'game',file))
   copy(plate?'tools/plate.blood':'tools/probe.blood',join(work,'game/main.blood'))
 }
 const shaders = readdirSync('shaders').filter(f=>f.endsWith('.wgsl')).map(f=>f.split('.')[0])

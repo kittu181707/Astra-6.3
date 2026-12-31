@@ -8,6 +8,15 @@ pub fn plate(app: u64, role: u32, n:u32, elems:u32, copies:u32, data: [f32], tra
     }
 }
 
+@export("still")
+pub fn still(app: u64, study:u32) {
+    provide { std.Unsafe } {
+        std.web.Ref.from_id<checkout.App>(app).edit { a =>
+            checkout.still(mut a,study)
+        }
+    }
+}
+
 @export("compose")
 pub fn compose(app: u64, x:f64, y:f64, z:f64, pitch:f64, yaw:f64, lens:f64) {
     provide { std.Unsafe } {

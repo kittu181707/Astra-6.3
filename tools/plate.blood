@@ -15,6 +15,7 @@ pub fn start(width: f64, height: f64) -> App {
     let camera = three.PerspectiveCamera.new(58.0,width/height,0.075,132.0)
     let look = finishes(scene,true)
     look.clock.setValue(three.Vector4.new(1.2,0.0,0.0,1.0))
+    focus(look,fixtures(),-0.5,21.65,0.29)
     look.beam.setValue(three.Vector4.new(-0.5,21.65,0.29,0.0))
     look.ghost.setValue(three.Vector4.new(5.55,16.12,0.0,1.0))
     camera.position().set(-0.604,1.92,26.054)
@@ -23,7 +24,7 @@ pub fn start(width: f64, height: f64) -> App {
     App {scene,camera,renderer,pipeline,look}
 }
 pub fn plate(mut a: App, role: u64, n: u64, elems: u64, instances: u64, data: [f32], transform: [f32]) {
-    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 2 || role == 15 { a.look.motes } else if role == 4 || (role >= 7 && role <= 9) { a.look.fabric } else { a.look.paint }
+    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 2 || role == 15 { a.look.motes } else if role == 4 { a.look.rider } else if role >= 7 && role <= 9 { a.look.fabric } else { a.look.paint }
     let m = model(data,n,elems,instances,material)
     m.position().set(transform[0].to_f64(),transform[1].to_f64(),transform[2].to_f64())
     m.rotation().set(transform[3].to_f64(),transform[4].to_f64(),transform[5].to_f64(),"YXZ")
@@ -36,6 +37,13 @@ pub fn animate(mut app: App, time: f64) {
 }
 pub fn resize(mut app: App, width: f64, height: f64) {
     app.renderer.setSize(width,height)
+}
+
+pub fn still(mut a:App, study:u32) {
+    if study==1 { a.look.ride.setValue(three.Vector4.new(-0.73,0.87,-0.32,0.0)) }
+    if study==2 { a.look.haunt.setValue(three.Vector4.new(0.94,0.0,6.54,1.0)) }
+    if study==3 { a.look.clock.setValue(three.Vector4.new(1.2,511.0,0.0,1.0)) }
+    if study==4 { a.look.clock.setValue(three.Vector4.new(16.75,0.0,0.0,1.0)) }
 }
 
 pub fn compose(mut a: App, x:f64, y:f64, z:f64, pitch:f64, yaw:f64, lens:f64) {

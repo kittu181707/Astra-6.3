@@ -4,6 +4,12 @@ const f = x => Number.isInteger(x)?x+'.0':String(x)
 function vec(name, type, values){
   return 'priv fn '+name+'() -> Vec<'+type+'> {\n    [\n        '+values.join(',\n        ')+'\n    ]\n}\n'
 }
+export function stillFixtures() {
+  return 'namespace checkout\n' + fixtureSource()
+}
+function fixtureSource(){
+  return vec('fixtures','Rect',data.props.map(([x,z,w,d,h])=>'Rect { x: '+f(x)+', z: '+f(z)+', w: '+f(w)+', d: '+f(d)+', h: '+f(h)+' }'))
+}
 export function layout() {
   const points = data.props.flatMap(([x,z,w,d,,type]) =>
     ['pier','shelf','island','crown'].includes(type) ? [-1,1].flatMap(i=>[-1,1].map(j=>[x+i*(w+0.66),z+j*(d+0.66)])) : [])
@@ -23,6 +29,6 @@ export function layout() {
     vec('nodes','Point',nodes.map(([x,z])=>'Point { x: '+f(+x.toFixed(3))+', z: '+f(+z.toFixed(3))+' }'))+
     vec('paths','f64',cost.map(row=>row.map(x=>x.toFixed(2)).join(',')))+
     vec('stock','Point',data.goods.map(o=>'Point { x: '+f(o.x)+', z: '+f(o.z)+' }'))+
-    vec('fixtures','Rect',data.props.map(([x,z,w,d,h])=>'Rect { x: '+f(x)+', z: '+f(z)+', w: '+f(w)+', d: '+f(d)+', h: '+f(h)+' }'))+
+    fixtureSource()+
     vec('spills','Loose',data.loose.map(([x,z,k])=>'Loose { x: '+f(x)+', z: '+f(z)+', vx: 0.0, vz: 0.0, y: 0.0, vy: 0.0, spin: 0.0, kind: '+k+' }'))
 }

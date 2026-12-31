@@ -26,14 +26,14 @@ pub fn start(width: f64, height: f64) -> App {
     App { scene,camera,renderer,look,pipeline,cart,clerk,parts: [],run: shift(1,1),aspect,quality: 1,motion: 1.0 }
 }
 pub fn load(mut a: App, role: u64, id: u64, n: u64, elems: u64, instances: u64, data: [f32]) {
-    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 2 || role == 15 { a.look.motes } else if role == 4 || (role >= 7 && role <= 9) { a.look.fabric } else { a.look.paint }
+    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 2 || role == 15 { a.look.motes } else if role == 4 { a.look.rider } else if role >= 7 && role <= 9 { a.look.fabric } else { a.look.paint }
     let obj = model(data,n,elems,instances,material)
     if role >= 3 && role <= 6 {
         a.cart.add(obj)
     } else if (role >= 7 && role <= 9) || role == 15 {
         a.clerk.add(obj)
     } else { a.scene.add(obj) }
-    if role == 1 || (role >= 4 && role < 15 && role != 7) { a.parts.push(Part { node: obj,role,id }) }
+    if role == 1 || (role >= 6 && role < 15 && role != 7) { a.parts.push(Part { node: obj,role,id }) }
 }
 pub fn begin(mut a: App, code: u64, night: u64, quality: u32) {
     a.run = shift(code,night)
@@ -44,6 +44,7 @@ pub fn begin(mut a: App, code: u64, night: u64, quality: u32) {
     a.motion = if quality >= 4 { 0.0 } else { 1.0 }
 }
 pub fn input(mut a: App, dt: f64, pedal: f64, turn: f64, brake: bool, take: bool, flash: bool, pan: f64, pitch: f64, command: u64, mut hud: [f32]) {
+    a.run.shoulder = 0.273*(a.aspect/1.45).min(1.0)
     advance(mut a.run,dt,pedal,turn,brake,take,flash,pan,pitch,command)
     report(a.run,mut hud)
 }
@@ -52,7 +53,7 @@ priv fn aim(cam: three.Object3D, s: Shift, aspect: f64, motion: f64) {
     let forward = s.cam.sin()
     let north = s.cam.cos()
     let tight = (1.0-s.arm/3.55).max(0.0)
-    let offset = 1.16*(aspect/1.45).min(1.0)*(1.0-tight)
+    let offset = s.shoulder*s.arm
     let bob = (s.impact*0.23*(s.elapsed*93.0).sin()+s.speed*0.00072*(s.roll*0.31).sin())*motion
     let y = 1.92 + s.lift + tight*tight*2.15 + bob
     cam.position().set(s.px-forward*s.arm+north*offset,y,s.pz+north*s.arm+forward*offset)
@@ -61,26 +62,20 @@ priv fn aim(cam: three.Object3D, s: Shift, aspect: f64, motion: f64) {
     if (cam.fov()-lens).abs()>0.12 { cam.setFov(lens); cam.updateProjectionMatrix() }
 }
 
-priv fn dress(part: Part, s: Shift, t: f64, lean: f64, hop: f64) {
+priv fn dress(part: Part, s: Shift, t: f64, reach: f64, motion: f64) {
     let obj = part.node
     let id = part.id
     let side = if id%2 == 0 { -1.0 } else { 1.0 }
-    if part.role == 4 {
-        // The shoulders roll toward the inside of a turn. The hands stay close to the grip.
-        obj.position().set(-lean*0.047,hop,0.0)
-        obj.rotation().set(-hop*0.15,0.018*lean,-0.060*lean,"ZXY")
-    } else if part.role == 5 {
-        obj.position().set(lean*0.142,hop*1.1,0.0)
-        obj.rotation().set(-0.025*s.speed*(t*4.9).sin(),0.08*lean,0.02*lean,"YXZ")
-    } else if part.role == 6 {
+    if part.role == 6 {
         let front = if id < 2 { 1.0 } else { 0.0 }
         obj.position().set(side*0.292,0.091,0.506-0.959*front)
         obj.rotation().set(-s.roll,-s.steer*0.45*front,0.0,"YXZ")
     } else if part.role == 8 || part.role == 9 {
         let arm = if part.role == 8 { -1.0 } else { 1.0 }
         obj.position().set(arm*0.403,2.42+arm*0.056,-0.046)
-        let reach = (1.0-(sq(s.mx-s.px,s.mz-s.pz).sqrt()-1.0)/5.0).min(1.0).max(0.0)
-        obj.rotation().set(-reach*(0.57+arm*0.48)+arm*0.14*(s.stalk*2.35+t*0.42).sin(),-arm*reach*0.12,arm*(0.087+0.059*(t*1.37).sin()),"YXZ")
+        let sway = (s.stalk*1.56+t*0.94).sin() * motion
+        let driftArm = (t*1.73+arm*1.21).sin() * motion
+        obj.rotation().set(-reach*(0.43+arm*0.48)+arm*(0.076*sway+0.041*driftArm),-arm*reach*0.21+0.043*sway,arm*(0.08+0.061*driftArm-0.065*reach),"YXZ")
     } else if part.role == 10 || part.role == 11 {
         let p = s.loc[id]
         let tag = part.role == 11
@@ -96,9 +91,22 @@ priv fn dress(part: Part, s: Shift, t: f64, lean: f64, hop: f64) {
             }
             let dx = (slot%2).to_f64()*0.31-0.155
             let dz = (slot/2).to_f64()*0.38-0.27
-            obj.position().set(s.px+s.yaw.cos()*dx-dz*s.yaw.sin(),0.72+hop,s.pz+s.yaw.sin()*dx+dz*s.yaw.cos())
-            obj.rotation().set(0.12,-s.yaw+0.11*side,-0.17*side,"YXZ")
-            obj.scale().set(0.53,0.53,0.53)
+            // Carry the original mesh in an arc into its own wire-basket slot.
+            let age = (s.elapsed-s.snag[id]).max(0.0)
+            let u = if motion > 0.0 { (age/0.31).min(1.0) } else { 1.0 }
+            let ease = u*u*(3.0-2.0*u)
+            let arc = 4.0*u*(1.0-u)
+            let after = ((age-0.31)/0.135).min(1.0).max(0.0)
+            let hop = motion*(0.057*(after*3.14159).sin()+s.impact*0.34*(s.impact*17.0).sin().abs()+0.0046*s.speed.min(10.0)*(s.roll*0.32+side).sin().abs())
+            let endX = s.px+s.yaw.cos()*dx-dz*s.yaw.sin()
+            let endZ = s.pz+s.yaw.sin()*dx+dz*s.yaw.cos()
+            let start = (s.snag[id]+3.1)*0.74 + id.to_f64()
+            let high = 1.28+((s.snag[id]+3.1)*2.85+id.to_f64()).sin()*0.085
+            let spin = wrapAngle(start+s.yaw-0.11*side)
+            let scale = mixf(1.18,0.53,ease)
+            obj.position().set(mixf(p.x,endX,ease),mixf(high,0.72+hop,ease)+arc*0.56,mixf(p.z,endZ,ease))
+            obj.rotation().set(0.12*ease+arc*0.54,-s.yaw+0.11*side+spin*(1.0-ease),(-0.17*ease+arc*0.42)*side+motion*s.lean*0.048,"YXZ")
+            obj.scale().set(scale,scale,scale)
         } else {
             let bounce = if chosen { (t*2.85 + id.to_f64()).sin()*0.085 } else { 0.0 }
             let scale = if chosen { 1.18 } else { 0.83 }
@@ -130,15 +138,21 @@ pub fn animate(mut app: App, time: f64) {
         if s.off[i] || s.slip == 3 { shade = shade+bit }
         bit = bit*2
     }
-    let hop = (s.speed*0.0012*(s.roll*0.34).sin()+0.008*(t*3.75).sin())*app.motion
+    let reach = (1.0-(sq(s.mx-s.px,s.mz-s.pz).sqrt()-1.0)/5.8).min(1.0).max(0.0)
+    let frozen = if s.off[0] || s.off[1] || s.off[2] || s.slip == 3 { s.freeze } else { 0.0 }
+    let grasp = reach*(1.0-(frozen*2.8).min(1.0))
+    let turn = wrapAngle(s.cam-s.yaw).min(1.0).max(-1.0)
+    app.look.ride.setValue(three.Vector4.new(s.lean,s.speed*0.089,turn,s.impact))
+    app.look.haunt.setValue(three.Vector4.new(grasp,frozen,s.stalk,app.motion))
+    focus(app.look,s.walls,s.px,s.pz,s.yaw)
     app.look.beam.setValue(three.Vector4.new(s.px,s.pz,s.yaw,s.pulse))
     app.look.clock.setValue(three.Vector4.new(t,shade.to_f64(),s.dash,app.motion))
-    app.look.ghost.setValue(three.Vector4.new(s.mx,s.mz,if s.off[0] || s.off[1] || s.off[2] { s.freeze } else { 0.0 },app.motion))
+    app.look.ghost.setValue(three.Vector4.new(s.mx,s.mz,frozen,app.motion))
     app.cart.position().set(s.px,0.0,s.pz)
     app.cart.rotation().set(0.0,-s.yaw,0.014*s.lean,"YXZ")
-    app.clerk.position().set(s.mx,0.073+0.052*(s.stalk*1.88+t*2.05).sin(),s.mz)
-    app.clerk.rotation().set(0.045+0.034*(s.stalk*1.79+t*1.06).sin(),s.myaw,0.046*(s.stalk*1.85+t*0.82).sin(),"YXZ")
-    for part in app.parts { dress(part,s,t,s.lean,hop) }
+    app.clerk.position().set(s.mx,0.086+app.motion*(0.073*(s.stalk*1.44+t*1.87).sin()+0.022*(t*3.94).sin()),s.mz)
+    app.clerk.rotation().set(0.045+0.131*grasp+app.motion*0.043*(s.stalk*1.79+t*1.06).sin(),s.myaw,0.059*app.motion*(s.stalk*1.85+t*0.82).sin(),"YXZ")
+    for part in app.parts { dress(part,s,t,grasp,app.motion) }
     aim(app.camera,s,app.aspect,app.motion)
     if app.quality == 0 { app.renderer.render(app.scene,app.camera) }
     else { app.pipeline.render(mut app.renderer) }

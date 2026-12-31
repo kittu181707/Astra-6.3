@@ -1,10 +1,10 @@
-fn lcHalo(p: vec3f, eye: vec3f, tint: vec4f, uv: vec2f, lamp: vec4f, time: vec4f, grit: vec4f, clerk: vec4f) -> vec3f {
+fn lcHalo(p: vec3f, eye: vec3f, tint: vec4f, uv: vec2f, lamp: vec4f, time: vec4f, grit: vec4f, clerk: vec4f, stops: vec3f) -> vec3f {
     let d = uv-.5;
     let shape = max(.0,1.-4.*dot(d,d));
     let dist = distance(eye,p);
     let arc = smoothstep(.1,1.32,dist)*(1.-smoothstep(10.,32.,dist));
     let power = lcPower(p,time);
-    let beam = lcBeam(p,lamp);
+    let beam = lcBeam(p,lamp,stops);
     if (tint.w>2.5) {
         let clouds = smoothstep(.15,.87,grit.b)*(.42+.58*grit.b);
         let density = smoothstep(.0,.83,shape)*clouds*arc;

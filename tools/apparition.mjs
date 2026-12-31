@@ -7,6 +7,7 @@ const lin=(a,b,f)=>a+(b-a)*f
 const mix=(p,q,f)=>p.map((a,i)=>lin(a,q[i],f))
 const bell=(x,w)=>Math.exp(-((x/w)**2))
 const bone=tint('#dbcfac',32),ashen=tint('#adae9d',28)
+const wetHair=tint('#362922',45),tear=tint('#0b1514',45)
 const hole=tint('#070908',30),cloth=tint('#631920',29),hair=tint('#151718',30)
 const silver=tint('#6c7468',32), blouse=tint('#6d675c',28,'plaster'),dried=tint('#340f18',29)
 function curve(table,t){
@@ -81,7 +82,7 @@ function wail(){
     const gap=Math.hypot(x/.095,(y+.199)/.153)
     const sockets=Math.hypot((ax-.111)/.085,(y-.078-.162*ax)/.071)
     const track=bell(ax-.12+.012*Math.sin(y*18),.023)*bell(y+.056,.133)
-    const patina=.77+.14*Math.cos(y*21+x*10)+.12*rnd()
+    const patina=.9+.11*Math.cos(y*21+x*10)+.13*rnd()
     const gaunt=clamp((sockets-.76)*1.56+.02)*clamp((gap-.89)*2.5+.06)*(.97-.85*track)
     return dim(tint('#decfb0',28,'plaster',1.23),patina*gaunt)
  })
@@ -89,10 +90,17 @@ function wail(){
    // Eyes set deeply in an asymmetric socket with a wet pinpoint reflection.
    at([i*.106,.094+i*.006,.157],i*.39,()=>{
      oval([0,0,0],[.082,.069,.039],hole,16,9)
-     oval([0,-.004,.019],[.046,.037,.031],dim(ashen,.21),14,8)
-     oval([-.008*i,-.006,.049],[.015,.021,.008],tint('#b9e9db',25),10,6)
-     oval([i*.002,.003,.052],[.005,.005,.006],tint('#fffbe6',25),6,4)
-     tendon([[-.075,-.002,.005,.001],[-.006,.049,.032,.009],[.071,.006,.009,.001]],dim(ashen,.60),5)
+     // The pupil remains black. A warped ivory iris catches light under the lid.
+     oval([0,-.004,.019],[.051,.032,.033],dim(ashen,.374),18,11)
+     const v=i>0?.003:-.005
+     at([-.009*i,v,.051],0,()=>{
+       oval([0,0,0],[.014,i>0?.016:.019,.007],tint('#c5eed6',25),16,9)
+       oval([.002,.001,.006],[.0071,.0121,.006],hole,12,7)
+       oval([-.006,.003,.011],.0047,tint('#fff9da',25),8,5)
+     })
+     tendon([[-.081,-.002,.005,.001],[-.037,.012,.047,.008],[-.006,.021,.052,.013],[.037,.016,.041,.012],[.072,.006,.008,.001]],dim(ashen,.46),8,13)
+     tendon([[-.06,-.011,.016,.002],[0,-.021,.047,.009],[.061,-.016,.031,.002]],dim(ashen,.35),7,10)
+     tendon([[-.093,.041,.012,.007],[-.019,.083,.056,.017],[.056,.056,.058,.009],[.103,.033,.01,.0009]],dim(ashen,.57),7,15)
    },0,.21*i)
    oval([.026*i,-.021,.251],[.019,.032,.015],hole,10,6)
    // Dark, tapered tracks follow the hollows on each cheek.
@@ -101,13 +109,45 @@ function wail(){
      tendon([[x,.045,.185,.002],[x,.022,.207-.018*n,.011],[x+.009,-.02,.219-.021*n,.007],[x*i*i,-.087,.186-.028*n,.001]],dim(dried,.5),4)
    }
  }
+ // Fine cracks and wet tracks hugging the deformed cheek surface.
+ for(let s of sides){
+   for(let k=0;k<10;k++){
+     const t=k<5?.59:.424
+     const points=[]
+     const start=(k%5)*.021+.039
+     for(let j=0;j<=7;j++){
+       const uv=start+j*.0026+.006*Math.sin(j*2+3*k)
+       const p=skull(s===1?uv:1-uv,t+j*(k<5?.016:-.023))
+       points.push([p[0]*1.009,p[1],p[2]+.003,.00082+.00114*(1.-j/7)])
+     }
+     tendon(points,dim(dried,.48),4,10)
+   }
+   for(let j=0;j<4;j++){
+     const x=s*(.093+j*.016)
+     const path=[[x,.061,.196,.008],[x-.011,.016,.234-.009*j,.007],[x+s*.027,-.041,.207-.007*j,.004],[x+s*.02,-.12,.166-.014*j,.001]]
+     tendon(path,j%2===0?tear:dim(dried,.41),6,8)
+   }
+ }
+ // Narrow ragged lip rim, two sets of teeth and thin strings spanning the void.
+ for(let s of sides){
+    const pc=[]
+    for(let j=0;j<=14;j++){
+      const a=j*pi/14
+      pc.push([.098*s*Math.sin(a)+.004*Math.sin(j*7.),-.201+.146*Math.cos(a),.243-.028*Math.sin(a)-.021*Math.max(0.,-Math.cos(a)),.007+.006*Math.cos(a*5.)**2])
+    }
+    tendon(pc,dim(dried,.99),7,25)
+    for(let j=0;j<3;j++){
+      let x=s*(.061+.011*j),h=.086-.023*j
+      tendon([[x,-.205-h,.221,.005],[x+.004,-.213,.213,.0013],[x+.003,-.181+h,.223,.005]],dim(bone,.46),4,6)
+    }
+ }
  oval([.002,-.211,.145],[.087,.139,.057],hole,18,12)
  for(let j of sides){
    for(let i=-4;i<=4;i++){
-     if(rnd()<.19)continue
+     if(rnd()<.112)continue
      const x=i*.0185,y=-.206+j*.139*Math.sqrt(1-(x/.094)**2),z=.235-.028*Math.abs(i)/4
-     const n=rand(.016,.054)
-     tendon([[x,y+.001*j,z,.010],[x,y-j*n*.37,z+.002,.0073],[x+rand(-.007,.006),y-j*n,z-.003,.0004]],dim(bone,rand(.54,1.0)),5,4)
+     const n=rand(.016,.046)+(Math.abs(i)===3?.019:.0)
+     tendon([[x,y+.008*j,z,.012],[x,y-j*n*.37,z+.002,.0073],[x+rand(-.007,.006),y-j*n,z-.003,.0004]],dim(bone,rand(.54,1.0)),5,4)
    }
  }
  // Matted wet hair. A partial cap leaves the high forehead exposed.
@@ -123,6 +163,12 @@ function wail(){
     const ox=(.30+rand(-.016,.035))*x
     const t=[[x*.056,.412,-.097,d*.4],[x*.205,.327,z*.154-.035,d],[x*.269,.142,z*.231-.02,d*.81],[ox,-.135,z*.236+.042,d*.52],[ox+k,-.1-len*.61,z*.234+.013,d*.33],[.79*ox+k,-len,z*.207+rand(-.11,.12),.00045]]
     tendon(t,dim(hair,rand(.46,1.93)),4,10,.41)
+ }
+ for(let j=0;j<62;j++){
+    let a=rand(.682,tau-.691),u=Math.sin(a),v=Math.cos(a),x=u*rand(.246,.344),b=.26*v
+    const length=rand(.322,1.36),wave=rand(-.137,.12)
+    const chain=[[.058*u,.415,-.079,.005],[.214*u,.313,.152*v,.008],[.269*u,.12,.239*v,.006],[x,-.072,b+.034,.005],[x+wave,-.19-length*.21,b+.142,.004],[x-.053,-length*.72,b+.045,.003],[x+.089,-length,b-.242,.00051]]
+    tendon(chain,j%4?hair:wetHair,4,13,.47)
  }
  for(let j=0;j<12;j++){
     const s=j%4===0?-1:1
@@ -166,6 +212,23 @@ function torso(){
    oval([i*.166,2.28,.244],[.019,.023,.012],brass,9,5)
    tendon([[0,1.66,.229,.035],[i*.167,1.654,.18,.041],[i*.231,1.68,.04,.043],[i*.142,1.742,-.119,.038],[0,1.73,-.17,.035]],dried,7)
  }
+ // Inverted name tag, apron repair stitch and worn store piping.
+ for(let s of sides){
+   const rib=[]
+   for(let j=0;j<=15;j++){
+     let f=j/15
+     const x=s*(.182+.007*f)
+     rib.push([x+.031*(1-f),1.614+.674*f+(s>0?.037:0),.209+.093*Math.sin(f*2.4)-x*x+.012*Math.sin(8+8*s+f),.0042])
+   }
+   tendon(rib,dim(bone,.55),5,21)
+ }
+ for(let j=0;j<12;j++){
+   const y=1.798+.015*Math.cos(j*.17)
+   rod([-.145+j*.025,y,.302],[-.131+j*.025,y-.01,.301],.002,dim(bone,.66),4)
+ }
+ at([-.032,1.946,.303],.055,()=>{
+    face(zero,.207,.194,tint('#e7d6a7',29,'badge',.9))
+ },.05,.035)
  at([.093,2.17,.301],.04,()=>{
     box(zero,[.198,.086,.014],dried,.006)
     face([0,0,.009],.191,.073,tint('#e6d8b6',32,'s:11'))
@@ -201,47 +264,91 @@ function torso(){
  }
 }
 
+function fingers(up,base,sg){
+ // A leading index finger and an opposed thumb. The remaining joints curl
+ // progressively back toward the palm rather than sitting on a radial fan.
+ const P=([x,y,z,r])=>{
+   const a=up?-.41:.229
+   const d=x*Math.cos(a)-y*Math.sin(a)
+   const h=y*Math.cos(a)+x*Math.sin(a)
+   return [base[0]+sg*d,base[1]+(up?h:-h),base[2]+z,r]
+ }
+ const raised=[
+   [[-.034,-.087,.016,.056],[-.104,-.015,.066,.044],[-.17,.014,.165,.032],[-.163,.064,.224,.022],[-.141,.117,.244,.009],[-.113,.15,.231,.0005]],
+   [[-.052,.062,-.025,.033],[-.096,.175,.055,.029],[-.126,.211,.193,.024],[-.146,.179,.301,.016],[-.153,.142,.365,.009],[-.145,.087,.397,.0005]],
+   [[-.006,.065,-.016,.036],[.001,.193,.089,.032],[-.019,.192,.254,.022],[-.046,.125,.351,.017],[-.047,.069,.391,.01],[-.052,.011,.408,.0005]],
+   [[.041,.057,-.028,.032],[.087,.168,.037,.028],[.098,.16,.189,.023],[.068,.083,.266,.016],[.045,.036,.291,.009],[.031,-.018,.302,.0005]],
+   [[.077,.014,-.044,.029],[.162,.096,.032,.023],[.184,.083,.154,.019],[.153,.031,.219,.013],[.124,-.011,.228,.008],[.094,-.064,.214,.0005]]
+ ]
+ const low=[
+   [[-.044,-.089,.027,.052],[-.114,-.027,.036,.041],[-.165,.047,.103,.03],[-.143,.111,.182,.021],[-.131,.122,.218,.008],[-.102,.126,.238,.0006]],
+   [[-.065,.044,.009,.032],[-.128,.218,.019,.029],[-.124,.338,.073,.021],[-.115,.391,.158,.016],[-.083,.411,.206,.008],[-.077,.415,.248,.0006]],
+   [[-.019,.056,-.008,.035],[-.054,.22,-.025,.028],[-.057,.362,.022,.021],[-.03,.434,.123,.015],[-.014,.449,.165,.009],[-.005,.455,.218,.0006]],
+   [[.032,.064,-.018,.032],[.034,.218,-.019,.028],[.049,.339,.023,.021],[.062,.393,.104,.016],[.06,.397,.15,.009],[.057,.382,.193,.0006]],
+   [[.064,.034,-.036,.026],[.11,.139,-.063,.024],[.124,.228,-.031,.021],[.138,.273,.043,.012],[.137,.315,.078,.009],[.12,.309,.128,.0006]]
+ ]
+ const palette=(u,t)=>dim(ashen,(.72+.124*Math.cos(t*16+u*6))*(1-.57*t))
+ for(const [j,nodes]of (up?raised:low).entries()){
+   const chain=nodes.map(P)
+   const root=P([.0,-.123,-.045,.014])
+   const kn=chain[0]
+   const knuckle=chain[1]
+   // Stringy skin and tendons run uninterrupted from wrist to nail.
+   tendon([root,[...mix(root,kn,.54).slice(0,3),.026],...chain.slice(0,4)],palette,10,19,.92)
+   for(let m=0;m<3;m++){
+     const b=chain[m],r=b[3]*1.11
+     oval(b,[r,r*1.07,r],dim(ashen,.81-m*.151),8,6)
+   }
+   const under=add(kn,[0,0,.02])
+   const cord=[P([0,-.115,.009,.008]),[...under,.011],[...add(knuckle,[0,0,.024]),.006],[...chain[2].slice(0,3),.001]]
+   tendon(cord,dim(ashen,.81),5,8)
+   const rim=[...mix(chain[2],chain[3],.81).slice(0,3),.0184]
+   tendon([rim,chain[3],chain[4],chain[5]],(u,t)=>dim(bone,.36+.49*t+.11*Math.cos(15*u)),7,9,.65)
+   if(j>1){
+      const left=(up?raised:low)[j-1].map(P)
+      const a=chain[0],b=left[0],c=mix(left[0],left[1],j>2?.36:.25),d=mix(chain[0],chain[1],.26)
+      quad(a,b,c,d,dim(ashen,.56))
+   }
+ }
+}
 function arm(s){
  group(s<0?'Reaching claw':'Slack claw',s<0?8:9)
  const up=s<0
- // The claw on one side curls upward, the other hangs almost to the tile.
- const root=[0,.017,0,.16],a=[s*.115,-.177,-.001,.149]
- const elbow=up?[-.37,-.617,-.043,.095]:[.336,-.697,-.066,.089]
- const crest=up?[-.326,-.703,.112,.089]:[.315,-.923,.059,.104]
- const wrist=up?[-.154,-.47,.703,.059]:[.218,-1.528,.39,.056]
- const tip=up?[-.139,-.32,.842,.071]:[.152,-1.724,.474,.051]
- const cuff=mix(elbow,crest,.87)
+ const root=[0,.017,0,.162],a=[s*.12,-.177,-.001,.148]
+ const elbow=up?[-.369,-.628,-.037,.104]:[.336,-.697,-.066,.097]
+ const crest=up?[-.373,-.715,.136,.105]:[.336,-.923,.069,.111]
+ const wrist=up?[-.203,-.513,.698,.059]:[.218,-1.469,.384,.056]
+ const tip=up?[-.157,-.375,.881,.078]:[.142,-1.669,.454,.067]
+ const cuff=mix(elbow,crest,.68)
  const sleeve=[root,a,[s*.195,-.328,-.056,.14],mix(a,elbow,.76),elbow,cuff]
- sheet(17,16,(u,t)=>{
-   const v=curve(sleeve,t),r=v[3]*(1+.073*Math.sin(u*49+5*t)+.091*Math.sin(t*37+u*4))
+ sheet(23,22,(u,t)=>{
+   const v=curve(sleeve,t),r=v[3]*(1+.072*Math.sin(u*49+5*t)+.091*Math.sin(t*37+u*4))
    const rr=r*(.97+.42*t**4)
    return [v[0]+Math.sin(u*tau)*rr,v[1]+Math.sin(10*u)*.015+.054*Math.sin(u*tau*6)*t**7,v[2]+Math.cos(u*tau)*rr]
- },(u,t)=>dim(blouse,.52+.33*Math.sin(18*u+7*t)+.109*Math.sin(t*34)))
- oval(root,[.155,.151,.17],dim(blouse,.83),11,8)
- for(let k=0;k<5;k++){
-   const x=elbow[0]+rand(-.084,.064)
-   tendon([[x,elbow[1]+.116,-.01,.027],[x+.016,elbow[1]-.109,.012,.016],[x-.012,elbow[1]-rand(.193,.394),.036,.001]],dim(blouse,.91),4,5)
+ },(u,t)=>dim(blouse,.66+.25*Math.sin(18*u+7*t)+.109*Math.sin(t*34)))
+ oval(root,[.159,.153,.172],dim(blouse,.91),15,9)
+ for(let k=0;k<9;k++){
+   const x=elbow[0]+rand(-.093,.086),z=rand(-.085,.014)
+   tendon([[x,elbow[1]+.116,z,.026],[x+.016,elbow[1]-.096,z+.012,.019],[x-.012,elbow[1]-rand(.211,.414),.036,.001]],dim(blouse,1.26),5,6,.35)
  }
- tendon([elbow,crest,mix(crest,wrist,.41),[...mix(crest,wrist,.817).slice(0,3),.041],wrist,tip],dim(ashen,.79),12,14,.94)
- for(let j=-1;j<=1;j++){
-   const d=mul(up?[j*.048,-.06,.012]:[j*.043,.012,.067],1)
-   tendon([[...add(crest,d),.016],[...add(mix(crest,wrist,.36),d),.021],[...add(mix(crest,wrist,.81),mul(d,.6)),.011],[...add(wrist,mul(d,.57)),.014],[...add(tip,mul(d,.78)),.006]],dim(ashen,.69+.19*j),5,8)
+ const midway=mix(crest,wrist,.37),boneEnd=mix(crest,wrist,.778)
+ const path=[elbow,crest,[...midway.slice(0,3),.079],[...boneEnd.slice(0,3),.049],wrist,[...mix(wrist,tip,.66).slice(0,3),.082],tip]
+ const patina=(u,t)=>dim(ashen,.728+.151*Math.sin(11.*u+7.*t)+.08*Math.sin(t*16))
+ tendon(path,patina,16,24,.93)
+ const direction=unit(sub(wrist,crest))
+ const h=unit(cross(direction,[1,0,0])),b=unit(cross(direction,h))
+ for(let j=0;j<10;j++){
+   const angle=tau*j/10
+   const offset=add(mul(h,Math.cos(angle)),mul(b,Math.sin(angle)))
+   const along=path.slice(1).map((p,k)=>{
+     const point=add(p,mul(offset,p[3]*(.909+.047*Math.sin(k+angle))))
+     return [...point,k===5?.003:k===0?.011:.006+.004*Math.cos(k+j)]
+   })
+   tendon(along,dim(j%3?ashen:dried,j%3?.84:.47),5,13,.82)
  }
- const palm=add(wrist,mul(sub(tip,wrist),.73))
- at(palm,0,()=>oval(zero,[.107,.147,.057],dim(ashen,.77),10,8),up?.88:-.26)
- const P=(x,y,z,w)=>[tip[0]+s*x,tip[1]+(up?y+.07*x:-y),tip[2]+z,w]
- for(let k=0;k<5;k++){
-    const l=k-2,spread=up?.077:.058,scale=k===0?.63:k===1?.92:k===2?1:k===3?.92:.78
-    const long=scale*(up?.29:.387)
-    const ring=P(l*spread,long*.473,k===0?.096:.078,.021)
-    const end=P(l*(spread+.016),long*.8,k===0?.167:.082,.018)
-    const nail=P(l*(spread+.011),long*.954,.146,.014)
-    const hook=P(l*(spread-.005),long*(up?.838:.968),.238,.00045)
-    const knuckle=P(l*.037,-.029,0,.029)
-    tendon([knuckle,ring,end,nail],(u,t)=>dim(ashen,.82-.52*t),7,9)
-    oval(ring,[.024,.029,.024],dim(ashen,.61),7,5)
-    tendon([nail,P(l*(spread+.008),long,.182,.010),hook],bone,6,5)
- }
+ const palm=add(wrist,mul(sub(tip,wrist),.722))
+ at(palm,up?.11:-.19,()=>oval(zero,[.102,.165,.061],dim(ashen,.692),14,10),up?.865:-.353,up?-.196:-.307)
+ fingers(up,tip,s)
 }
 export function apparition(){
  group('The last clerk',7)
