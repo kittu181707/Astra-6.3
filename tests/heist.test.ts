@@ -54,7 +54,7 @@ test('Sunken Gallery and Crown Vault can be solved without being caught',()=>{
   }
 })
 test('locked case cannot be looted and timeouts leave a track',()=>{
-  const sim=new Heist({...jobs[0],guards:undefined,routes:[],seconds:3} as typeof jobs[0])
+  const sim=new Heist({...jobs[0],routes:[],seconds:3})
   walk(sim,[[0,-4.15]])
   assert.equal(sim.carrying,false)
   idle(sim,3*HZ)

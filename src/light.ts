@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Point } from './jobs.ts'
 import type { XYZ } from './model.ts'
 import { TAU } from './model.ts'
-import { FOV, RANGE, ray, type Guard } from './sim.ts'
+import { FOV, RANGE, ray, HALF_X, HALF_Z, type Guard } from './sim.ts'
 import type { Block } from './jobs.ts'
 
 const temp=new T.Matrix4(), scale=new T.Vector3(), q=new T.Quaternion(), where=new T.Vector3()
@@ -117,7 +117,8 @@ export class Light {
     let x=0,z=0
     for(let i=0;i<=segments;i++){
       const theta=g.yaw+(i/segments-.5)*FOV,s=Math.sin(theta),k=Math.cos(theta)
-      const d=ray(g,s,k,RANGE,blocks)
+      const edge=Math.min((HALF_X-Math.sign(s)*g.x)/Math.abs(s||1e-8),(HALF_Z-Math.sign(k)*g.z)/Math.abs(k||1e-8))
+      const d=ray(g,s,k,Math.min(RANGE,edge),blocks)
       const nx=g.x+s*d,nz=g.z+k*d
       if(i>0){
         this.vert(g.x,.035,g.z,c,a*1.72)

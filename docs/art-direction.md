@@ -11,3 +11,19 @@ The cover was created with the built-in OpenAI Imagegen tool and encoded as `pub
 Original instrumental underscore generated with OpenAI Sound, with a short envelope to smooth the loop, exported as `public/midnight.mp3`.
 
 > A seamless 48 second loop for an original stylish time-loop heist videogame. Instrumental, 120 BPM, nervous, ultra-cool, playful with restrained suspense, crisp stereo spy electronica. A chunky muted plucked synth bass ostinato and low dry kick, syncopated brushed snare rim ticks and hi-hats, airy analog string pads, very occasional glassy electric piano stabs and distant tremolo guitar swells like light reflecting off glass. Start immediately with the main beat. Over 24 bars progress from sparse stealth to a more urgent, funky breakbeat over minor chords then strip back to the opening groove for a seamless loop. No fade, no voices, no sound effects, no recognizable tunes, original cinematic game score. Leave space for footsteps and alarms.
+
+## Waterfront backdrop
+
+The built-in OpenAI Imagegen tool created `public/bay.webp`. It is a distant skyline beyond the 3D window frames. The architecture is constructed in the renderer.
+
+> Use case: stylized-concept. A very wide panoramic 3:1 landscape matte painting for the distant sky backdrop of an original video game. Midnight at a glamorous art deco harbor metropolis on an imaginary Indian Ocean bay, looking across dark water at an enormous city full of twinkling windows, a few slender high skyscrapers, domes, old palace towers, lofty searchlights, layered silhouettes in the distance. Bright small golden lights reflecting on deep electric blue and teal water in foreground, dark midnight indigo sky with hazy luminous turquoise clouds low on the horizon, misty humid cinematic atmosphere after rain. Artfully exaggerated light. A thin crescent moon slightly to left of center. The skyline takes up most of the middle band of the composition, water bottom 25 percent. Clean graphic, vibrant elegant semi realistic detailed digital painting, distinctive angular brushstrokes, brightly illuminated, deep contrasts, no heavy outline. Wide atmospheric vista. No foreground, no close buildings, no people, no characters, no vehicles, no frames, no windows in front of the scene, no text, no lettering, no logo.
+
+## Sound effects
+
+`public/wind.mp3` uses the first reversal cue from this OpenAI Sound prompt.
+
+> A clean, precisely timed sequence of four isolated cinematic nonmusical sound effects for a stylish stealth game. No music, no voice, no ambience. From 0.1s to 1.8s a dramatic time reversal effect with a reverse digital tape suck that rises up into a punchy low snap then stops sharply. Silence. At 3.1s a heavy mechanical vault lock turns and clacks open with a hydraulic hiss, stops by 5s. Silence. At 6.1s magical sparkling glass crystalline jewel acquired, a shimmering glint that decays by 8s. Silence. At 9.1s a pair of short security alarm electric buzzes then a muffled bass impact. Ends in silence. Clean close mic sound design in stereo.
+
+`public/cues.mp3` uses a separate OpenAI Sound take for the other three effects. Playback selects the vault, glass or alarm region and adjusts its rate and gain.
+
+> Foreground sound effects sequence, short arcade stealth actions. Continuous over 6 seconds with three loud, distinct sources. A mechanical vault door bolt clang and hiss. Then shimmering crystalline glass sparkle prize pickup. Then a pulsing harsh electronic security alarm buzz. Clean close perspective, no voices, no music.
