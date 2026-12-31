@@ -45,7 +45,8 @@ test('Sunken Gallery and Crown Vault can be solved without being caught',()=>{
     walk(sim,[[x,5],[x,-.9]])
     idle(sim,108)
     walk(sim,[[x,job.gem.z,3.67]])
-    idle(sim,102)
+    // After lifting the stone, wait for the return sweep to clear the exit.
+    idle(sim,job.seed===3?120:102)
     walk(sim,[[x,5,8.5],[0,5]])
     assert.equal(sim.phase,'won',job.title)
     assert.deepEqual(sim.plates,[true,true])
@@ -71,6 +72,15 @@ test('recycling distractions keeps recorded plate workers',()=>{
   assert.equal(sim.tracks[0].plate,0)
   assert.equal(sim.tracks.length,MAX_TRACKS)
   assert.equal(sim.tracks.at(-1)?.id,10)
+})
+test('the plinth stays solid even while dashing into a locked case',()=>{
+  const sim=new Heist({...jobs[0],routes:[]})
+  walk(sim,[[0,-2.4]])
+  for(let i=0;i<20;i++){
+    sim.step({x:0,z:-1,dash:i===0})
+    assert.ok(dist(sim.player,sim.job.gem)>=1.20999)
+  }
+  assert.equal(sim.carrying,false)
 })
 test('cover stops both movement and the vision ray',()=>{
   const block=jobs[0].blocks[4], a=pose(p(block.x,block.z+2))

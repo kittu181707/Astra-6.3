@@ -23,6 +23,7 @@ function dispose(root:T.Object3D){
   const resources=new Set<T.BufferGeometry | T.Material>()
   root.traverse(node=>{
     if(node instanceof T.Mesh || node instanceof T.Points || node instanceof T.LineSegments){
+      if(node instanceof T.InstancedMesh)node.dispose()
       resources.add(node.geometry)
       for(const mat of [node.material].flat())resources.add(mat)
     }else if(node instanceof T.Sprite)resources.add(node.material)
@@ -91,7 +92,11 @@ export class View {
     offset.set(p.x,y,p.z).project(this.camera)
     return {x:(offset.x+1)*this.width*.5,y:(1-offset.y)*this.height*.5}
   }
-  render(sim:Heist,clock:number,dt:number){
+  resetCamera(){
+    poseCamera(this.camera,this.width,this.height)
+    this.camera.position.x=0
+  }
+  render(sim:Heist,clock:number,dt:number,film=false){
     if(!this.ground)return
     const u=this.ground.material.uniforms
     u.thief.value.set(sim.player.x,0,sim.player.z)
@@ -99,7 +104,21 @@ export class View {
     u.siren.value=sim.seen*(.7+.3*Math.sin(clock*12))
     const max=Math.max(0,12.65-9.12*this.camera.aspect)
     const target=clamp(sim.player.x,-max,max)
-    this.camera.position.x+=(target-this.camera.position.x)*(1-Math.exp(-dt*8))
+    if(film){
+      // Dolly along the actual escape route. Keep the camera on the exit side
+      // of the room so the player never loses orientation during a cut.
+      const a=sim.player, cam=this.camera
+      const pan=Math.sin(clock*.51-.64)
+      const zoom=clamp((cam.aspect-.58)/1.1,0,1)
+      const width=1-zoom
+      const lift=1-clamp((a.z+3)*.25,0,1)
+      const distance=6.2+width*3.3+lift*2.8
+      const dx=clamp(a.x*.88+pan*3.9,-9.52,9.52)
+      cam.position.set(dx,3.45+lift*2.36+width*2.3,a.z+distance)
+      cam.lookAt(a.x*.84,1.06,a.z-.88)
+      cam.fov=39+width*14
+      cam.updateProjectionMatrix()
+    }else this.camera.position.x+=(target-this.camera.position.x)*(1-Math.exp(-dt*8))
     this.stage?.draw(sim,this.camera,clock,this.quality==='eco')
     this.renderer.render(this.scene,this.camera)
   }

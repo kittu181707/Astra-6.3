@@ -1,5 +1,7 @@
 import './style.css'
 import './hud.css'
+import './film.css'
+import { Screening } from './film.ts'
 import { jobs, daily, type Job } from './jobs.ts'
 import { loadProfile, remember, save } from './profile.ts'
 import { Heist, STEP } from './sim.ts'
@@ -16,6 +18,7 @@ sound.muted=profile.muted
 let view:View,sim:Heist,controls:Controls,display:Display,pacing:Pacing
 let state:'menu'|'loading'|'game'='menu',stack:ui.Panel[]=[]
 let summary={best:false,saved:true}
+let film:Screening|undefined
 let time=0,previous=0,elapsed=0,request=0,finish=0
 
 function gameLib(){return Promise.all([import('./view.ts'),import('./controls.ts'),import('three')])}
@@ -109,14 +112,25 @@ async function start(job:Job){
   try {
     await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
     const [{View},{Controls},{Texture}]=await load()
-    await skyline.decode()
+    const backdrop=job.sky==='bay'?skyline:new Image()
+    if(backdrop!==skyline)backdrop.src='./'+job.sky+'.webp'
+    await backdrop.decode()
     if(!view){
-      view=new View(canvas,new Texture(skyline))
+      view=new View(canvas,new Texture(backdrop))
       view.bay.needsUpdate=true
       view.setQuality(profile.quality)
       controls=new Controls(canvas,()=>sim,()=>view)
     }
-    if(!sim||sim.job.seed!==job.seed)view.setup(job)
+    if(!sim || sim.job.seed!==job.seed){
+      if(view.bay.image!==backdrop){
+        view.bay.dispose()
+        const background=new Texture(backdrop)
+        background.colorSpace=view.bay.colorSpace
+        background.needsUpdate=true
+        view.bay=background
+      }
+      view.setup(job)
+    }
     sim=new Heist(job)
     controls.clear();controls.enabled=true
     elapsed=previous=finish=time=0
@@ -155,6 +169,17 @@ function toggleAudio(){
 }
 function act(id:string){
   if(state==='loading')return
+  if(film) {
+    if(id==='playfilm')film.toggle()
+    if(id==='angle')film.switchAngle()
+    if(id==='finishfilm'){
+      film.close();film=undefined
+      root.querySelector<HTMLElement>('.hud')!.hidden=false
+      view.render(sim,time,.5)
+      modal()
+    }
+    return
+  }
   if(id==='sound'){toggleAudio();return}
   if(id==='objective'){controls.objective(sim);return}
   if(id==='dash'||id==='rewind'){
@@ -165,6 +190,14 @@ function act(id:string){
   switch(id){
     case 'start':void start(jobs.find(j=>!profile.jobs[j.seed])??jobs[0]);break
     case 'daily':void start(daily());break
+    case 'film':{
+      root.querySelector('.overlay')?.remove()
+      root.querySelector<HTMLElement>('.hud')!.hidden=true
+      film=new Screening(root,sim,view,sound,profile.effects)
+      sound.playing=true
+      sound.volume()
+      break
+    }
     case 'menu':home();break
     case 'next':void start(jobs[sim.job.seed]??jobs[0]);break
     case 'again':case 'restart':void start(sim.job);break
@@ -183,16 +216,29 @@ function act(id:string){
       document.querySelector<HTMLElement>(`.overlay [data-do="${id}"]`)?.focus()
   }
 }
+// Some touch browsers retarget a synthesized click on a moving marker to the
+// canvas underneath it. Route time-critical actions at pointerdown instead.
+const direct=new Set(['objective','dash','rewind'])
+root.addEventListener('pointerdown',e=>{
+  const id=(e.target as Element).closest<HTMLButtonElement>('button[data-do]')?.dataset.do
+  if(e.button===0 && id && direct.has(id)){e.preventDefault();act(id)}
+})
 root.addEventListener('click',e=>{
   const target=e.target as Element
   const btn=target.closest<HTMLButtonElement>('button[data-do]')
   if(btn){
+    if(e.detail!==0 && direct.has(btn.dataset.do!))return
     btn.blur()
     act(btn.dataset.do!)
   }else if(target.classList.contains('overlay'))back()
 })
 window.addEventListener('keydown',e=>{
   if(e.repeat||e.metaKey||e.altKey||e.ctrlKey||state==='loading')return
+  if(film){
+    if(e.key==='Escape')act('finishfilm')
+    if(e.code==='Space'){e.preventDefault();film.toggle()}
+    return
+  }
   if(e.key==='Escape'||e.code==='KeyP' && state==='game'){
     e.preventDefault()
     if(stack.length)back()
@@ -213,6 +259,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyM')toggleAudio()
 })
 function leave(){
+  film?.pause()
   if(state==='game' && !stack.length && sim.phase!=='won')push('pause')
   sound.volume()
 }
@@ -225,6 +272,7 @@ document.addEventListener('fullscreenchange',()=>{
 window.addEventListener('resize',()=>{
   if(!view)return
   view.resize()
+  if(film){film.redraw();return}
   if(state==='game'){
     view.render(sim,time,.3)
     display.update(sim,view,controls,0)

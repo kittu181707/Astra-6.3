@@ -113,8 +113,8 @@ export function inlay(job:Job,px=80) {
   for(let i=-3;i<=3;i++){
     const a=i*4.16
     c.globalCompositeOperation='screen'
-    spot(a+2.08,-5.4,3.1,8.3,'#2285bd77')
-    spot(a,-6,1.42,3.82,'#f88b39b5')
+    spot(a+2.08,-5.4,3.1,8.3,job.sky==='royal'?'#9f377f89':job.sky==='reef'?'#06939895':'#2285bd77')
+    spot(a,-6,1.42,3.82,job.sky==='reef'?'#1be4f0aa':'#f88b39b5')
     spot(a,-6.5,.87,2.72,'#ffd870a9')
     c.globalCompositeOperation='source-over'
     spot(a,-6.57,.7,1.15,'#020614ba')
@@ -158,6 +158,7 @@ export function inlay(job:Job,px=80) {
 export function marble(job:Job, mirror:T.Texture, projection:T.Matrix4) {
   const mat=new T.ShaderMaterial({
     uniforms:{ stone:{value:inlay(job)}, glass:{value:mirror}, projection:{value:projection},
+      grade:{value:job.sky==='royal'?new T.Vector3(1.18,.81,1.07):job.sky==='reef'?new T.Vector3(.69,1.12,1.1):new T.Vector3(1,1,1)},
       siren:{value:0}, thief:{value:new T.Vector3()}, gem:{value:new T.Vector2(job.gem.x,job.gem.z)},
       left:{value:new T.Vector2(job.plates[0].x,job.plates[0].z)},
       right:{value:new T.Vector2(job.plates[1]?.x??100,job.plates[1]?.z??100)},
@@ -179,7 +180,7 @@ export function marble(job:Job, mirror:T.Texture, projection:T.Matrix4) {
       varying vec3 world;
       varying vec4 refl;
       uniform sampler2D stone,glass;
-      uniform vec3 thief,tint;
+      uniform vec3 thief,tint,grade;
       uniform vec2 gem,left,right;
       uniform float siren,exitGlow;
       float pool(vec2 x,vec2 w){vec2 q=x/w;return max(0.,1.-dot(q,q));}
@@ -191,7 +192,7 @@ export function marble(job:Job, mirror:T.Texture, projection:T.Matrix4) {
         uv+=(tile.g-.21)*vec2(.003,.008);
         vec3 ref=textureLod(glass,uv,1.3+smoothstep(-5.,3.,at.y)).rgb;
         float reflStrength=.33-.13*smoothstep(-5.,4.,at.y);
-        vec3 color=tile*(.89+.07*tile.g)+ref*reflStrength*(1.-.78*cloth);
+        vec3 color=tile*(.89+.07*tile.g)*grade+ref*reflStrength*(1.-.78*cloth);
         color+=vec3(.34,.036,.0)*siren*smoothstep(6.,11.6,abs(at.x));
         color+=vec3(.01,.29,.39)*(pool(at-left,vec2(1.83))+pool(at-right,vec2(1.83)));
         color+=tint*.36*pool(at-gem,vec2(2.15))*(1.-exitGlow);

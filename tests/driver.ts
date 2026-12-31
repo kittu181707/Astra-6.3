@@ -10,7 +10,7 @@ export function walk(sim:Heist, path:Waypoint[], afterStep?:(input:Input)=>void)
     let nextDash=dash
     for (let i=0;i<240;i++){
       const d=dist(sim.player,{x,z})
-      if(d<.08) break
+      if(d<.08 || (sim.carrying && x===sim.job.gem.x && z===sim.job.gem.z)) break
       const input={x:(x-sim.player.x)/d,z:(z-sim.player.z)/d,dash:!!nextDash && d<nextDash}
       if(input.dash) nextDash=undefined
       sim.step(input);afterStep?.(input)

@@ -9,22 +9,37 @@ const torso=0, head=1, thigh=2, shin=4, arm=6, forearm=8, tail=10, loot=16, badg
 function mask(b:Kit){
   // The porcelain face is built as a fan of asymmetric bevels around a central ridge.
   b.orb(0,.042,-.044,.349,.372,.34,hood,0,-.16,0,0,2)
-  b.orb(0,.02,.081,.325,.33,.27,boot)
+  b.orb(0,.02,.027,.297,.325,.239,boot)
   b.orb(0,-.156,-.11,.37,.21,.312,leather)
-  const crown:XYZ=[0,.298,.204], brow:XYZ=[0,.109,.351], nose:XYZ=[0,-.051,.391], chin:XYZ=[0,-.27,.241]
+  const crown:XYZ=[0,.289,.292], brow:XYZ=[0,.111,.394], nose:XYZ=[0,-.067,.433], chin:XYZ=[0,-.263,.306]
+  function face(a:XYZ,d:XYZ,e:XYZ,col:number,m:number){
+    const orientation=(d[0]-a[0])*(e[1]-a[1])-(e[0]-a[0])*(d[1]-a[1])
+    if(orientation<0)b.tri(a,e,d,col,m)
+    else b.tri(a,d,e,col,m)
+  }
   for(const s of [-1,1]){
-    const temple:XYZ=[.259*s,.149,.207],cheek:XYZ=[.197*s,-.103,.225]
-    const tip:XYZ=[.235*s,.114,.267], inner:XYZ=[.042*s,.008,.349],low:XYZ=[.122*s,-.03,.316]
-    b.tri(crown,temple,brow,0xfff4d7,.28)
-    b.tri(brow,temple,tip,ivory,.21)
-    b.tri(brow,tip,inner,0xfff8e8,.28)
-    b.tri(inner,tip,low,0x030712,2)
-    b.tri(inner,brow,nose,0xf9e7d4,.61)
-    b.tri(inner,nose,low,0xffe8cc,.52)
-    b.tri(low,nose,chin,ivory,.2)
-    b.tri(low,chin,cheek,0xf3ccb1,.19)
-    b.tri(low,cheek,tip,0xe9d2b4,.32)
-    b.tri(cheek,temple,tip,0xf8ebce,.27)
+    const temple:XYZ=[.254*s,.175,.268],cheek:XYZ=[.204*s,-.107,.263]
+    const tip:XYZ=[.222*s,.102,.306],inner:XYZ=[.034*s,.008,.387],low:XYZ=[.115*s,-.034,.361]
+    const upper:XYZ=[.1*s,.072,.374],corner:XYZ=[.191*s,.005,.329]
+    face(crown,temple,brow,0xfff4d7,.28)
+    face(brow,temple,tip,ivory,.21)
+    face(brow,tip,upper,0xffeed8,.28)
+    face(brow,upper,inner,0xffe8cd,.3)
+    face(inner,upper,tip,0x030712,2)
+    face(inner,tip,low,0x020710,2)
+    face(low,tip,corner,0x101723,2)
+    face(inner,brow,nose,0xf9e7d4,.5)
+    face(inner,nose,low,0xffe8cc,.32)
+    face(low,nose,chin,ivory,.2)
+    face(low,chin,cheek,0xf3ccb1,.19)
+    face(low,cheek,corner,0xe9d2b4,.32)
+    face(corner,temple,tip,0xf8ebce,.27)
+    face(cheek,temple,corner,ivory,.32)
+    b.quad(crown,[0,.38,.08],[.312*s,.183,.12],temple,hood)
+    b.quad(temple,[.312*s,.183,.12],[.303*s,-.155,.084],cheek,leather)
+    b.quad(cheek,[.303*s,-.155,.084],[0,-.278,.187],chin,black)
+    b.pole([0,.302,.31],[s*.266,.177,.28],.028,black,.43)
+    b.pole([s*.266,.177,.28],[s*.237,-.112,.237],.032,hood,.27)
     // Tailored seam, cowl and brass earpiece.
     b.pole([0,.34,.131],[.303*s,.159,.152],.022,slate,.49)
     b.pole([.303*s,.159,.152],[.304*s,-.16,.115],.024,leather,.18)
@@ -149,7 +164,7 @@ export class Figure{
     mesh.material.uniforms.alarm.value=alert
     const k=Math.min(1,a.speed/4.2), stride=a.stride, wave=Math.sin(stride)*k
     const dash=a.dashing, breath=Math.sin(time*3.36)
-    const hips=dash?.51:.861-(guard?0:.076)+Math.cos(stride*2)*.047*k+.011*breath
+    const hips=dash?.51:.846-(guard?0:.049)+Math.cos(stride*2)*.047*k+.011*breath
     const pitch=dash?.92:stun?.53:(guard?.069:.207)+k*.202
     this.bone(torso,-1,0,hips,0,pitch,wave*.19,wave*.058)
     this.bone(head,torso,0,.884,.026,-pitch-(guard?.066:.196)+.056*breath,stun?time*1.94:.139*Math.sin(time*2.03)*(1-k),0)

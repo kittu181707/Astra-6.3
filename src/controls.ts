@@ -1,7 +1,12 @@
 import {Plane,Raycaster,Vector2,Vector3} from 'three'
 import {p,type Point} from './jobs.ts'
 import {route} from './path.ts'
-import {clamp,dist,type Heist, type Input} from './sim.ts'
+import {clamp,dist,STAND_RADIUS,type Heist, type Input} from './sim.ts'
+function pathTo(sim:Heist,goal:Point){
+  const {blocks,gem}=sim.job
+  if(dist(goal,gem)<STAND_RADIUS+.15)return route(sim.player,gem,blocks)
+  return route(sim.player,goal,[...blocks,{...gem,w:1.74,d:1.74,type:'island'}])
+}
 import type {View} from './view.ts'
 
 const y0=new Plane(new Vector3(0,1,0),0), raycaster=new Raycaster(), dest=new Vector3()
@@ -44,7 +49,7 @@ export class Controls {
         for(let i=0;i<points.length;i++)if(near(points[i],.22))goal=points[i]
         for(let i=0;i<sim.job.loot.length;i++)if(!sim.picked[i] && near(sim.job.loot[i],.53))goal=sim.job.loot[i]
       }
-      this.path=route(sim.player,goal,sim.job.blocks)
+      this.path=pathTo(sim,goal)
       this.stuck=0
     }
     canvas.addEventListener('pointerdown',e=>{
@@ -83,7 +88,7 @@ export class Controls {
     if(!this.enabled||sim.phase==='rewind')return
     const plate=sim.unassigned
     const dest=sim.carrying?sim.job.start:plate===-1?sim.job.gem:sim.job.plates[plate]
-    this.path=route(sim.player,dest,sim.job.blocks)
+    this.path=pathTo(sim,dest)
     this.stuck=0
   }
   release(){
@@ -105,6 +110,7 @@ export class Controls {
     if(this.path.length){
       const a=sim.player
       while(this.path.length && dist(a,this.path[0])<.092)this.path.shift()
+      if(this.path.length===1 && dist(a,sim.job.gem)<=STAND_RADIUS+.03 && dist(this.path[0],sim.job.gem)<.1)this.path=[]
       if(this.path.length){
         const goal=this.path[0],d=dist(goal,a)
         x=(goal.x-a.x)/d;z=(goal.z-a.z)/d

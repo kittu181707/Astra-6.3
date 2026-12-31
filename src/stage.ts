@@ -54,19 +54,20 @@ export class Stage {
   burst(cue:Cue,pt:Point,time:number){
     if(cue!=='alert' && cue!=='reset')this.bursts.push({x:pt.x,z:pt.z,y:cue==='open'?1.5:.94,birth:time,color:tone(cue)})
   }
-  private atmosphere(clock:number,low:boolean){
-    const l=this.light
+  private atmosphere(clock:number,low:boolean,sky:Job['sky']){
+    const l=this.light,reef=sky==='reef',royal=sky==='royal'
+    const shaft=royal?0xff92d1:reef?0x48ffee:0x4eb8ff
     for(let i=-3;i<=3;i++){
       const x=i*4.16
-      this.aura.put(x,2.27,-5.92,2.3,3.84,0xff7b22,.43)
-      this.aura.put(x,2.29,-5.94,.67,2.21,0xffbc4c,.72)
+      this.aura.put(x,2.27,-5.92,2.3,3.84,reef?0x1ccfff:0xff7b22,.43)
+      this.aura.put(x,2.29,-5.94,.67,2.21,reef?0x77ffff:0xffbc4c,.72)
       if(i===3)continue
       if(!low){
         // Tapering banks of blue light from the mullions.
         const a=x+.49
         for(let j=0;j<3;j++){
           const p=a+j*1.06
-          l.quad([p,3.5,-6.45],[p+.89,3.5,-6.45],[p-1.32,.08,2.5],[p-3.22,.08,2.5],0x4eb8ff,.123,0)
+          l.quad([p,3.5,-6.45],[p+.89,3.5,-6.45],[p-1.32,.08,2.5],[p-3.22,.08,2.5],shaft,reef?.146+.044*Math.sin(p+clock):.123,0)
         }
       }
     }
@@ -78,8 +79,14 @@ export class Stage {
     for(const [x,y,z,f] of dust){
       const p=x+Math.sin(clock*.32+f*119)*.54, h=y+Math.cos(clock*.74+f*22)*.22
       l.line([p,h,z],[p+.01,h+.034,z],.021,f>.5?0xffce86:0x68ebff,.21+.19*Math.sin(f*103+clock*2))
-      const rain=(y*1.42+clock*(4.5+f*3.1))%5.99
-      l.line([x,6.2-rain,-6.88],[x-.045,6.01-rain,-6.88],.018,0x93dcff,.26,.028)
+      if(reef){
+        const rise=(y*1.42+clock*(.36+f*.31))%5.99
+        const u=x+.11*Math.sin(1.25*clock+f*5)
+        l.line([u,rise+.04,-6.91],[u,rise,-6.91],.02+f*.04,0x98ffff,.61,.16)
+      }else if(!royal){
+        const rain=(y*1.42+clock*(4.5+f*3.1))%5.99
+        l.line([x,6.2-rain,-6.88],[x-.045,6.01-rain,-6.88],.018,0x93dcff,.26,.028)
+      }
     }
   }
   private shadowAt(a:Point,echo=false){
@@ -191,7 +198,7 @@ export class Stage {
     const l=this.light,hero=sim.player
     l.start()
     this.shadow.start(camera);this.aura.start(camera);this.spill.start(camera)
-    this.atmosphere(t,low)
+    this.atmosphere(t,low,sim.job.sky)
     this.vault(sim,t)
     this.locks(sim,t)
     this.guard.forEach((model,i)=>{
@@ -223,7 +230,7 @@ export class Stage {
     this.hero.place(sim.phase==='ready'?{...hero,yaw:-.44}:hero,t,1,sim.carrying,sim.seen*.24)
     this.shadowAt(hero)
     const c=hero.dashing?0xffec87:orange
-    l.ring(hero,.191,.49,.045,c,.89)
+    l.ring(hero,sim.onPlate>=0?.191:.054,.49,.045,c,.89)
     this.aura.put(hero.x,1.43,hero.z,1.37,1.13,c,.24)
     if(sim.phase==='rewind') {
       this.trail(sim.frames,sim.frames.length-1,cyan,.24,100,.74)

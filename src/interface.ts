@@ -120,12 +120,13 @@ export function won(sim:Heist,best:boolean,saved:boolean){
     ${goal(2,'No captures or timeouts · Under '+sim.job.par+'s total')}
     ${saved?'':'<p class="sub">Storage disabled. Scores last until you close this tab.</p>'}
     ${action(next?'next':'again',next?'Next heist':'Play again',next?'next':'rotate')}
+    ${secondary('film','Watch escape','play')}
     ${next?secondary('again','Play again','rotate'):secondary('jobs','Choose heist','list')}
     ${secondary('menu','Main menu','home')}`,false)
 }
 export function credits(){
   return frame('Credits','Double Take',`<p>Designed and built by kittu181707 with OpenAI Codex. Original character rigs, museum, lighting and game logic were made for this game.</p>
-    <p>Cover and skyline created with OpenAI Imagegen. Original score and effects created with OpenAI Sound.</p>
+    <p>Cover and window backdrops created with OpenAI Imagegen. Original score and effects created with OpenAI Sound.</p>
     <p>The game uses Three.js, Lucide icons, Barlow, Barlow Condensed and IBM Plex Mono.</p><p><a href="./licenses.txt" target="_blank" rel="noopener">Third-party licenses ↗</a></p>`+action('back','Back','check'))
 }
 export function failure(){

@@ -5,7 +5,8 @@ import { Kit, type XYZ, gold, bronze, lightGold, black, slate, iron, ivory, lamp
 const dark=0x141b2c, brass=0xae7443, trim=0x644331
 const pools=0x133f48
 
-function columns(b:Kit) {
+function columns(b:Kit,job:Job) {
+  const tube=job.sky==='reef'?0x98f5ff:job.sky==='royal'?0xffbb9f:lamp
   const base=-6.74
   b.box(0,.28,base,32,.56,.48,black)
   for(const y of [.12,.49,.62])b.box(0,y,base+.02,32,.055,.55,y===.49?gold:bronze,1)
@@ -27,7 +28,7 @@ function columns(b:Kit) {
       b.box(x,y,base+.4,.23,.23,.09,brass,1,0,0,PI*.25)
     }
     b.box(x,2.23,base+.44,.27,1.49,.24,black)
-    b.cyl(x,2.23,base+.64,.097,.097,1.26,lamp,2)
+    b.cyl(x,2.23,base+.64,.097,.097,1.26,tube,2)
     for(const y of [1.54,2.92])b.cyl(x,y,base+.64,.176,.16,.12,gold,1)
     for(const s of [-1,1])b.box(x+s*.126,2.23,base+.69,.019,1.31,.04,gold,1)
     const mid=x+2.08
@@ -39,17 +40,25 @@ function columns(b:Kit) {
       for(let t=0;t<3;t++)
         b.pole([mid+side*(.5+.19*t),.65,base+.08],[mid+side*1.54,1.52+.23*t,base+.08],.016,brass,.9)
     }
-    b.box(mid,2.83,base,.05,4.45,.095,iron,.86)
-    for(const y of [1.15,3.32])b.box(mid,y,base,3.36,.042,.086,brass,1)
+    if(job.sky!=='reef')b.box(mid,2.83,base,.05,4.45,.095,iron,.86)
+    for(const y of job.sky==='reef'?[1.15]:[1.15,3.32])b.box(mid,y,base,3.36,.042,.086,brass,1)
     for(const radius of [1.32,1.47,1.59]) {
       for(let k=0;k<22;k++){
         const polar=(j:number):XYZ=>[mid+radius*Math.cos(PI*j/22),3.32+radius*1.16*Math.sin(PI*j/22),base+.1]
         b.pole(polar(k),polar(k+1),radius===1.47?.062:.023,radius===1.32?brass:gold,.91,radius===1.47?.064:.024,5)
-        if(k%2===0 && radius===1.32)b.pole([mid,3.32,base],polar(k),.017,iron,.76)
+        if(k%2===0 && radius===1.32 && job.sky!=='reef')b.pole([mid,3.32,base],polar(k),.017,iron,.76)
       }
     }
-    b.ring(mid,3.32,base+.12,.31,.031,brass,1,0)
-    b.box(mid,3.32,base+.15,.23,.23,.046,lightGold,.92,0,0,PI/4)
+    if(job.sky!=='reef'){
+      b.ring(mid,3.32,base+.12,.31,.031,brass,1,0)
+      b.box(mid,3.32,base+.15,.23,.23,.046,lightGold,.92,0,0,PI/4)
+    }
+    if(job.sky==='royal')for(const side of [-1,1]){
+      const ox=mid+side*1.18
+      b.pole([ox,4.93,base+.23],[ox,2.68,base+.23],.022,gold,1)
+      b.orb(ox,2.49,base+.23,.133,.264,.138,0xff9857,2)
+      for(const s of [-1,1])b.cyl(ox,2.49+s*.178,base+.23,.133,.141,.089,brass,1,8)
+    }
     for(const sign of [-1,1]) {
       b.quad([mid,5.6,base-.06],[mid+sign*1.68,5.6,base-.06],[mid+sign*1.68,3.33,base-.06],[mid+sign*1.42,4.22,base-.06],dark)
     }
@@ -190,7 +199,7 @@ function pedestal(b:Kit,block:Block){
 
 export function palace(job:Job,bay:T.Texture){
   const group=new T.Group(), b=new Kit()
-  columns(b);balconies(b)
+  columns(b,job);balconies(b)
   job.blocks.forEach(a=>pedestal(b,a))
   const {x,z}=job.gem
   b.cyl(x,.094,z,1.06,1.14,.18,iron,.45,24)
@@ -213,8 +222,8 @@ export function palace(job:Job,bay:T.Texture){
     b.cyl(pt.x,.675,pt.z,.095,.109,.08,0xff4926,2,8)
   }
   group.add(b.mesh())
-  const sky=new T.Mesh(new T.PlaneGeometry(33,8.25),new T.MeshBasicMaterial({map:bay,side:T.DoubleSide}))
-  sky.position.set(0,3.08,-7.17)
+  const sky=new T.Mesh(new T.PlaneGeometry(33,job.sky==='bay'?8.25:7.55),new T.MeshBasicMaterial({map:bay,side:T.DoubleSide}))
+  sky.position.set(0,job.sky==='bay'?3.08:job.sky==='reef'?2.52:2.45,-7.17)
   group.add(sky)
   const glass=new T.MeshBasicMaterial({color:0x92eeff,transparent:true,opacity:.12,depthWrite:false})
   for(const {type,x,z,w,d} of job.blocks){

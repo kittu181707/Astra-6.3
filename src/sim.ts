@@ -49,6 +49,14 @@ export function move(a:Pose, dx:number, dz:number, blocks:Block[], r=.32) {
   a.stride+=d*3.55
   a.speed=d*HZ
 }
+export const STAND_RADIUS=1.21
+function keepOffStand(a:Point,gem:Point){
+  const d=dist(a,gem)
+  if(d<STAND_RADIUS && d>0){
+    a.x=gem.x+(a.x-gem.x)*STAND_RADIUS/d
+    a.z=gem.z+(a.z-gem.z)*STAND_RADIUS/d
+  }
+}
 export function laserPhase(l:Laser, time:number) {
   return ((time+l.shift)%l.period)/l.period
 }
@@ -76,6 +84,7 @@ export class Heist {
   player:Pose
   guards:Guard[]
   frames:Pose[]=[]
+  inputs:Input[]=[]
   tracks:Track[]=[]
   echoes:Actor[]=[]
   plates:boolean[]=[]
@@ -117,12 +126,22 @@ export class Heist {
     this.onPlate=-1
     this.player=pose(this.job.start)
     this.frames=[{...this.player}]
+    this.inputs=[]
     this.guards=createGuards(this.job)
     this.plates=this.job.plates.map(()=>false)
     this.carrying=this.open=false
     this.picked=this.job.loot.map(()=>false)
     this.echoes=this.tracks.map(track=>({pose:track.frames[0],alpha:1,track}))
     this.phase='ready'
+  }
+  // Re-simulate a winning take against the exact crew it started with.
+  // Inputs are small, deterministic and never leave the current browser tab.
+  playback(){
+    const copy=new Heist(this.job)
+    copy.tracks=[...this.tracks]
+    copy.take=this.take
+    copy.resetTake()
+    return copy
   }
   private rewind(reason:Trigger){
     const plate=reason==='plate'?this.onPlate:-1
@@ -210,6 +229,7 @@ export class Heist {
       const v=active ? (g.lure>=0?3.7:4.4) : (1.66+i*.18+(this.carrying?.38:0))
       const d=Math.min(v*STEP,dist(g,target))
       move(g,Math.sin(yaw)*d,Math.cos(yaw)*d,this.job.blocks,.28)
+      keepOffStand(g,this.job.gem)
     }
     this.seen=spotted?Math.min(1,this.seen+STEP*4):Math.max(0,this.seen-STEP*2)
   }
@@ -229,6 +249,7 @@ export class Heist {
     const mag=Math.hypot(input.x,input.z)
     if(this.phase==='ready' && mag<.05 && !input.dash) return
     this.phase='live'
+    this.inputs.push({...input})
     this.tick++
     this.totalTicks++
     this.cooldown=Math.max(0,this.cooldown-STEP)
@@ -247,7 +268,10 @@ export class Heist {
       a.yaw+=turn*(a.dashing?1:.39)
     }
     const d=STEP*(a.dashing?15.5:SPEED/Math.max(1,mag))
+    const prevX=a.x,prevZ=a.z
     move(a,dir.x*d,dir.z*d,this.job.blocks)
+    keepOffStand(a,this.job.gem)
+    a.speed=HZ*Math.hypot(a.x-prevX,a.z-prevZ)
     this.frames.push({...a})
     this.updateEchoes()
     this.onPlate=this.job.plates.findIndex((pt,i)=>dist(pt,a)<=PLATE && !this.tracks.some(t=>t.plate===i))

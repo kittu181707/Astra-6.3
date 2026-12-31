@@ -3,6 +3,7 @@ export type Block = Point & { w: number, d: number, type: 'island' | 'urn' | 'ca
 export type Laser = { start: Point, end: Point, period: number, shift: number }
 export type Job = {
   title: string, stone: string, color: number, carpet: number, seconds: number, par: number,
+  sky: 'bay' | 'reef' | 'royal',
   start: Point, gem: Point, plates: Point[], loot: Point[], blocks: Block[],
   routes: Point[][], lasers: Laser[], seed: number
 }
@@ -16,7 +17,7 @@ const beam = (x1:number,z1:number,x2:number,z2:number,period:number,shift:number
 
 export const jobs: Job[] = [
   {
-    title:'The Atrium', stone:'Blue Hour', color:0x49e8ff, carpet:0x8d1832, seconds:30, par:14, seed:1,
+    title:'The Atrium', stone:'Blue Hour', color:0x49e8ff, carpet:0x8d1832, seconds:30, par:14, seed:1,sky:'bay',
     start:p(0,5.05), gem:p(0,-4.15), plates:[p(-7.35,3.35)],
     loot:[p(-8.6,-4.7),p(7.35,3.35),p(8.6,-4.7)],
     blocks:[...corners,block(-4.55,-1.05,2.45,1.35,'case'),block(4.55,-1.05,2.45,1.35,'case'),
@@ -26,7 +27,7 @@ export const jobs: Job[] = [
     lasers:[]
   },
   {
-    title:'Sunken Gallery', stone:'Ember Star', color:0xff7540, carpet:0x146360, seconds:27, par:24, seed:2,
+    title:'Sunken Gallery', stone:'Ember Star', color:0xff7540, carpet:0x146360, seconds:27, par:24, seed:2,sky:'reef',
     start:p(0,5.05),gem:p(-7.98,-3.98),plates:[p(7.9,2.8),p(-7.9,2.8)],
     loot:[p(8.35,-4.2),p(-1.8,-4.8),p(0,.75)],
     blocks:[...corners,block(-4.55,-2.95,1.42,3.3,'case'),block(4.55,-2.95,1.42,3.3,'case'),
@@ -36,7 +37,7 @@ export const jobs: Job[] = [
     lasers:[beam(-9.85,-1.8,-5.34,-1.8,3.25,.2)]
   },
   {
-    title:'Crown Vault', stone:'Royal Dawn', color:0xff55a4, carpet:0x492172, seconds:25, par:31, seed:3,
+    title:'Crown Vault', stone:'Royal Dawn', color:0xff55a4, carpet:0x492172, seconds:25, par:31, seed:3,sky:'royal',
     start:p(0,5.05),gem:p(0,-4.25),plates:[p(-8.3,-3.95),p(8.3,-3.95)],
     loot:[p(9,3.94),p(-9,3.94),p(0,.32)],
     blocks:[...corners,block(-4.45,-3.4,1.42,3.3),block(4.45,-3.4,1.42,3.3),
@@ -44,7 +45,7 @@ export const jobs: Job[] = [
       leaf(-9.8,-.18),leaf(9.8,-.18),urn(-6.76,1.85),urn(6.76,1.85)],
     routes:[[p(-7.85,-.62),p(7.85,-.62),p(7.85,-2.65),p(5.95,-2.65),p(5.95,-.62)],
       [p(-8.7,3.54),p(8.7,3.54),p(8.7,.52),p(-8.7,.52)],
-      [p(2.73,-3.35),p(-2.73,-3.35),p(-2.73,-1.75),p(2.73,-1.75)]],
+      [p(2.73,-2.97),p(-2.73,-2.97),p(-2.73,-1.75),p(2.73,-1.75)]],
     lasers:[beam(-9.86,-1.82,-5.18,-1.82,3.6,1.25),beam(5.18,-1.82,9.86,-1.82,3.6,0),beam(-3.66,-2,3.66,-2,3.9,.75)]
   }
 ]
