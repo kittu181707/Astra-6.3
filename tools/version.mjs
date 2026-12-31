@@ -19,7 +19,8 @@ export function version(out){
    }
    if(path.endsWith('.css'))s=s.replace(/url\((assets\/[\w.-]+)\)/g,'url($1'+suffix+')')
    if(path.endsWith('.js')){
-     s=s.replace(/(\bfrom\s+['"]\.\.?\/[a-zA-Z0-9_./-]+\.js)(['"])/g,'$1'+suffix+'$2')
+     s=s.replace(/(\bimport\(['"]\.\/[a-zA-Z0-9_./-]+\.js)(['"]\))/g,'$1'+suffix+'$2')
+       .replace(/(\bfrom\s+['"]\.\.?\/[a-zA-Z0-9_./-]+\.js)(['"])/g,'$1'+suffix+'$2')
        .replace(/(fetch\(['"]\.\/(?:app\.wasm|assets\/bell\.lcm|store\.json))(['"])/g,'$1'+suffix+'$2')
      if(path.endsWith(join('assets','index.js'))){
        assert(s.includes("requestFile('./assets/' + url,"),'Unexpected texture loader')

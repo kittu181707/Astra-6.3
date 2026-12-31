@@ -134,7 +134,7 @@ function options(){
  '<label>Soften sudden effects <input type="checkbox" id="nightAudio"></label>'+
  '<p class="soft">Headphones help you hear the Clerk around corners.</p>'+
  '<label>Reduced motion <input type="checkbox" id="calm"></label>'+
- '<p class="minor">Requires a WebGPU browser.</p>'+cta('saveOptions','primary','Done','check'))
+ '<p class="minor">Desktop graphics · WebGPU or WebGL 2</p>'+cta('saveOptions','primary','Done','check'))
  $('quality').value=db.quality
  $('audioSetting').checked=db.sound
  $('nightAudio').checked=db.nightAudio
@@ -239,7 +239,7 @@ function pause(){
  cancelAnimationFrame(tickId)
  resetInput()
  ambient(false)
- openPanel('Shift paused','<p class="minor">Order #'+code+' &nbsp; · &nbsp; Night '+night+'</p>'+
+ openPanel('Shift paused','<p class="minor">Order #'+code+' &nbsp; · &nbsp; Night '+night+' &nbsp; · &nbsp; '+engine.backend+'</p>'+
     cta('resume','primary','Resume','play')+
     '<div class="actions">'+cta('restart','secondary','Restart','retry')+cta('leave','secondary','End shift')+'</div>'+
     '<div class="actions">'+cta('mute','bare',db.sound?'Mute':'Unmute',db.sound?'sound':'mute')+cta('full','bare','Fullscreen','fullscreen')+'</div>'+
@@ -332,7 +332,17 @@ function fail(error){
  ambient(false)
  screen('home')
  menuText()
- openPanel('Store offline','<p id="message"></p><p class="soft">Last Checkout uses WebGPU. For the best experience, open the direct link in a current desktop browser.</p>'+cta('reload','primary','Reload','retry'))
+ const retryGL=game.dataset.renderer==='webgpu'
+ openPanel('Couldn’t open the store','<p id="message"></p>'+
+   (retryGL?'<p class="soft">You can use WebGL 2 for this shift instead. Your order and best scores will stay here.</p>'+cta('tryGL','primary','Use WebGL 2','play'):'')+
+   cta('reload',retryGL?'secondary':'primary','Reload','retry'))
+ if(retryGL)action('tryGL',()=>{
+    const url=new URL(location.href)
+    url.searchParams.set('renderer','webgl')
+    url.searchParams.set('order',code)
+    url.searchParams.set('night',night)
+    location.replace(url)
+ })
  $('message').textContent=String(error.message||error).slice(0,240)
  action('reload',()=>location.reload())
 }

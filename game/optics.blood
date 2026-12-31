@@ -38,15 +38,28 @@ priv fn fourStops(walls: Vec<Rect>, x: f64, z: f64, fx: f64, fz: f64, side: f64,
 }
 // Sixteen angular depth samples for each of the two headlamps, shared by
 // opaque surfaces, freezer glass, dust and the volumetric scattering integral.
-priv fn focus(look: Finish, walls: Vec<Rect>, x: f64, z: f64, yaw: f64) {
+priv fn headlightStops(walls: Vec<Rect>, x: f64, z: f64, yaw: f64) -> [three.Vector4; 8] {
     let fx = yaw.sin()
     let fz = -yaw.cos()
-    look.l0.setValue(fourStops(walls,x,z,fx,fz,-1.0,-0.2))
-    look.l1.setValue(fourStops(walls,x,z,fx,fz,-1.0,0.0))
-    look.l2.setValue(fourStops(walls,x,z,fx,fz,-1.0,0.2))
-    look.l3.setValue(fourStops(walls,x,z,fx,fz,-1.0,0.4))
-    look.r0.setValue(fourStops(walls,x,z,fx,fz,1.0,-0.2))
-    look.r1.setValue(fourStops(walls,x,z,fx,fz,1.0,0.0))
-    look.r2.setValue(fourStops(walls,x,z,fx,fz,1.0,0.2))
-    look.r3.setValue(fourStops(walls,x,z,fx,fz,1.0,0.4))
+    [
+        fourStops(walls,x,z,fx,fz,-1.0,-0.2),
+        fourStops(walls,x,z,fx,fz,-1.0,0.0),
+        fourStops(walls,x,z,fx,fz,-1.0,0.2),
+        fourStops(walls,x,z,fx,fz,-1.0,0.4),
+        fourStops(walls,x,z,fx,fz,1.0,-0.2),
+        fourStops(walls,x,z,fx,fz,1.0,0.0),
+        fourStops(walls,x,z,fx,fz,1.0,0.2),
+        fourStops(walls,x,z,fx,fz,1.0,0.4)
+    ]
+}
+priv fn focus(look: Finish, walls: Vec<Rect>, x: f64, z: f64, yaw: f64) {
+    let stops = headlightStops(walls,x,z,yaw)
+    look.l0.setValue(stops[0])
+    look.l1.setValue(stops[1])
+    look.l2.setValue(stops[2])
+    look.l3.setValue(stops[3])
+    look.r0.setValue(stops[4])
+    look.r1.setValue(stops[5])
+    look.r2.setValue(stops[6])
+    look.r3.setValue(stops[7])
 }

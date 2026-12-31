@@ -1,4 +1,5 @@
 import { open, featureBits } from './app.js'
+import {chooseDevice} from './renderer-choice.js'
 import { adapterRecord } from './adapter.js'
 import { executor } from './exec.js'
 import { assets } from './assets/index.js'
@@ -49,11 +50,16 @@ async function upload(app,parts,progress){
 }
 
 export async function createEngine(canvas,quality,progress,failure){
-  if(!navigator.gpu)throw Error('WebGPU is unavailable. Try a recent Chrome, Edge or Safari browser with hardware acceleration enabled.')
   progress('Switching on the lights…',5)
-  const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'}) || await navigator.gpu.requestAdapter()
-  if(!adapter)throw Error('WebGPU could not find an adapter. Enable hardware acceleration and reopen this page.')
-  const device=await adapter.requestDevice()
+  const forceGL=new URLSearchParams(location.search).get('renderer')==='webgl'
+  const gpu=await chooseDevice(navigator.gpu,forceGL)
+  if(!gpu){
+    canvas.dataset.renderer='webgl'
+    const {createWebGL}=await import('./webgl.js')
+    return createWebGL(canvas,quality,progress,failure,market)
+  }
+  canvas.dataset.renderer='webgpu'
+  const {adapter,device}=gpu
   let disposed=false,problem=null
   const fatal=msg=>{
     if(disposed||problem)return
@@ -169,7 +175,7 @@ export async function createEngine(canvas,quality,progress,failure){
   }catch(error){close();throw error}
   addEventListener('resize',onResize)
   return {
-    close,
+    backend:'WebGPU',close,
     start(code,night,settings){
       budget.reset()
       quality=settings.quality

@@ -11,6 +11,7 @@
     "art": "node tools/scenery.mjs",
     "verify": "node tools/verify.mjs",
     "verify:sound": "node tools/verify-sound.mjs",
+    "verify:webgl": "node tools/verify-webgl.mjs",
     "verify:desktop": "node tools/verify-layout.mjs",
     "verify:http": "node tools/verify-http.mjs",
     "preview": "node tools/serve.mjs",

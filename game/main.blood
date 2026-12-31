@@ -140,7 +140,8 @@ priv fn dress(part: Part, s: Shift, t: f64, reach: f64, motion: f64) {
     }
     return
 }
-pub fn animate(mut app: App, time: f64) {
+// Both renderers consume the same rig, camera, clock and material parameters.
+priv fn pose(mut app: App) -> [three.Vector4; 7] {
     let s = app.run
     let t = s.elapsed + (if s.phase == READY { 3.1-s.timer } else { 3.1 })
     let shade: u64 = 0
@@ -154,21 +155,35 @@ pub fn animate(mut app: App, time: f64) {
     let grasp = reach*(1.0-(frozen*2.8).min(1.0))
     let turn = wrapAngle(s.cam-s.yaw).min(1.0).max(-1.0)
     let terminal = breaker(s.circuit)
-    app.look.fault.setValue(three.Vector4.new(terminal.x,terminal.y,terminal.z,s.outage))
     let lit = if s.closest == LANE { 1.0 } else { 0.0 }
-    app.look.exitLight.setValue(three.Vector4.new(lit,s.drift,s.charge,s.impact))
-    app.look.ride.setValue(three.Vector4.new(s.lean,s.speed*0.089,turn,s.impact))
-    app.look.haunt.setValue(three.Vector4.new(grasp,frozen,s.stalk,app.motion))
-    focus(app.look,s.walls,s.px,s.pz,s.yaw)
-    app.look.beam.setValue(three.Vector4.new(s.px,s.pz,s.yaw,s.pulse))
-    app.look.clock.setValue(three.Vector4.new(t,shade.to_f64(),s.dash,app.motion))
-    app.look.ghost.setValue(three.Vector4.new(s.mx,s.mz,frozen,app.motion))
     app.cart.position().set(s.px,0.0,s.pz)
     app.cart.rotation().set(0.0,-s.yaw,0.014*s.lean,"YXZ")
     app.clerk.position().set(s.mx,0.086+app.motion*(0.073*(s.stalk*1.44+t*1.87).sin()+0.022*(t*3.94).sin()),s.mz)
     app.clerk.rotation().set(0.045+0.131*grasp+app.motion*0.043*(s.stalk*1.79+t*1.06).sin(),s.myaw,0.059*app.motion*(s.stalk*1.85+t*0.82).sin(),"YXZ")
     for part in app.parts { dress(part,s,t,grasp,app.motion) }
     aim(app.camera,s,app.aspect,app.motion)
+    [
+        three.Vector4.new(terminal.x,terminal.y,terminal.z,s.outage),
+        three.Vector4.new(lit,s.drift,s.charge,s.impact),
+        three.Vector4.new(s.lean,s.speed*0.089,turn,s.impact),
+        three.Vector4.new(grasp,frozen,s.stalk,app.motion),
+        three.Vector4.new(s.px,s.pz,s.yaw,s.pulse),
+        three.Vector4.new(t,shade.to_f64(),s.dash,app.motion),
+        three.Vector4.new(s.mx,s.mz,frozen,app.motion)
+    ]
+}
+
+pub fn animate(mut app: App, time: f64) {
+    let values = pose(mut app)
+    app.look.fault.setValue(values[0])
+    app.look.exitLight.setValue(values[1])
+    app.look.ride.setValue(values[2])
+    app.look.haunt.setValue(values[3])
+    app.look.beam.setValue(values[4])
+    app.look.clock.setValue(values[5])
+    app.look.ghost.setValue(values[6])
+    let s = app.run
+    focus(app.look,s.walls,s.px,s.pz,s.yaw)
     if app.quality == 0 { app.renderer.render(app.scene,app.camera) }
     else { app.pipeline.chain.render(mut app.renderer) }
 }

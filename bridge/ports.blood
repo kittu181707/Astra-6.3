@@ -18,6 +18,25 @@ pub fn new_shift(app: u64, code: u32, night: u32, quality: u32) {
     }
 }
 
+// WebGL keeps the geometry on the browser side. Only bind transform handles.
+@export("view_part")
+pub fn view_part(app: u64, role: u32, id: u32) {
+    provide { std.Unsafe } {
+        std.web.Ref.from_id<checkout.App>(app).edit { a =>
+            checkout.bindView(mut a,role.to_u64(),id.to_u64())
+        }
+    }
+}
+
+@export("view_pose")
+pub fn view_pose(app: u64, mut output: [f32]) {
+    provide { std.Unsafe } {
+        std.web.Ref.from_id<checkout.App>(app).edit { a =>
+            checkout.writeView(mut a,mut output)
+        }
+    }
+}
+
 @export("controls")
 pub fn controls(app: u64, dt: f64, pedal: f64, turn: f64, brake: u32, take: u32, flash: u32, pan: f64, pitch: f64, command: u32, mut ui: [f32]) {
     provide { std.Unsafe } {

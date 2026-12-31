@@ -22,7 +22,7 @@ Midnight UTC brings a new six-digit order. A shared order and night give everyon
 | Restart or retry a finished shift | R | Y during a shift |
 | Mute | M | Sound button |
 
-Designed for a desktop browser with WebGPU and hardware acceleration. Use headphones for directional cues. Settings include a separate Clerk volume control, an intercom switch, softer sudden effects and reduced motion.
+Designed for a desktop browser with WebGPU or WebGL 2 and hardware acceleration. If WebGPU is unavailable, refuses a device or times out, the browser automatically loads WebGL 2. Pause with P to see the renderer in use. [Open directly in WebGL 2](https://last-checkout-night-shift.workspace-023232.chatgpt.site/?renderer=webgl) to skip adapter negotiation. Use headphones for directional cues. Settings include a separate Clerk volume control, an intercom switch, softer sudden effects and reduced motion.
 
 ## Deployment
 
@@ -32,12 +32,12 @@ After deployment, verify the full set of hosted assets with `node tools/verify.m
 
 ## Build
 
-Use Node.js 22.18 or newer, npm, Git, tar, the Blood 0.0.23 compiler, Clang and wasm-ld 23.1.7. The production host needs HTTPS or localhost with WebGPU and WebAssembly. No server-side game process is required.
+Use Node.js 22.18 or newer, npm, Git, tar, the Blood 0.0.23 compiler, Clang and wasm-ld 23.1.7. The production host needs HTTPS or localhost with WebAssembly and either WebGPU or WebGL 2. No server-side game process is required.
 
 1. Install Clang and wasm-ld on PATH. Alternatively put them in the **llvm/bin** directory of the toolchain below.
 2. Run `npm ci`. Sharp prepares the assets. Playwright Core supports optional offline audio checks with a locally installed Chrome or Edge.
 3. Run `npm run setup` to fetch the pinned engine and Blood compiler and standard library. The default toolchain directory is `../lc-tools`. Set `CHECKOUT_TOOLS` to choose another location. The optional `BLOOD` environment variable can point at an existing compiler.
-4. Run `npm run build` and `npm run verify`. Run `npm run preview` and open the printed localhost address in a WebGPU browser.
+4. Run `npm run build` and `npm run verify`. Run `npm run preview` and open the printed localhost address in a current desktop browser.
 
 The checked-in scene, textures, fonts and audio are release inputs. Rebuilding the authored meshes is optional. Run `npm run art` after editing the station shell, fixtures, trolley or apparition. For browser-only edits after a full build, `npm run host` refreshes the browser files. The release directory is `dist/`.
 
@@ -45,7 +45,9 @@ The checked-in scene, textures, fonts and audio are release inputs. Rebuilding t
 
 - `game/sim.blood` owns the order generator, timer, trolley dynamics, grabs, power, pursuit and payout.
 - `game/main.blood`, `mesh.blood` and `look.blood` assemble and animate the scene. `bridge/ports.blood` exposes the WebAssembly entry points.
-- `shaders/` contains the WGSL for the materials, headlamps, fog, floor and grading. Reflections, bloom and edge smoothing are disabled on Performance. High adds four-sample coverage and contact shadows.
+- `shaders/` contains the WGSL for the materials, headlamps, fog, floor and grading. Reflections, bloom and edge smoothing are disabled on Performance. High adds contact shadows. The WebGPU renderer also uses four-sample coverage on High.
+- `game/view.blood` sends the same poses, product transforms, headlamp shadows and camera to the WebGL 2 path. `public/webgl-renderer.js` draws the indexed batches and instances. `tools/glsl.mjs` converts the shared WGSL material functions during a build.
+- `npm run verify:webgl -- chrome msedge` checks adapter selection, material linking, texture uploads, instancing and all three graphics presets using isolated test triangles. It never loads the game or runs a shift.
 - `public/soundscape.js` provides stereo positioning, occlusion by fixtures, motor and wheel pitch, room reflections, cue priority and dynamics.
 - `public/store.json` defines departments, fixtures, goods and loose items. `tools/layout.mjs` bakes the pursuit graph. `tools/scenery.mjs` writes the compressed mesh batches and lighting texture.
 - `tools/shopper.py` and `tools/atlas.mjs` are optional source-art utilities. They require the original CC0 assets and artwork, which are separate from the prepared game data. The rider mesh in `art/` and all published textures are already prepared.

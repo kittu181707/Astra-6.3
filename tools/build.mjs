@@ -6,6 +6,7 @@ import { resolve, join, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import {version} from './version.mjs'
+import {glsl} from './glsl.mjs'
 import { layout, stillFixtures } from './layout.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -49,6 +50,7 @@ function host(){
   write(join(out,'engine-license.txt'),txt('LICENSE')+'\n'+txt('src/core/LICENSE-three')+'\n'+code('art/blood-license.txt'))
   if (!probe) {
     cpSync('public',out,{recursive:true})
+    glsl(out)
     version(out)
   }
   else if (plate) {

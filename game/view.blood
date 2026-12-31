@@ -1,0 +1,50 @@
+namespace checkout
+
+// Compatibility renderer. No second copy of the driving or pursuit logic.
+// The WebGL path stores vertex buffers directly on its device. Keeping a
+// transform per batch here allows the same dress(), aim() and pose() to
+// animate both renderers, including the objects carried in the basket.
+pub fn bindView(mut a: App, role: u64, id: u64) {
+    let node = three.Group.new()
+    if (role >= 3 && role <= 6) || role == 18 { a.cart.add(node) }
+    else if (role >= 7 && role <= 9) || role == 15 { a.clerk.add(node) }
+    else { a.scene.add(node) }
+    // The WebGL floor material is selected by the browser. Keep this
+    // transform-only group out of the WebGPU floor material swap in begin().
+    let kind = if role == 1 { 0 } else { role }
+    a.parts.push(Part { node,role: kind,id })
+}
+priv fn vectorTo(v: three.Vector4, mut data: [f32], at: u64) {
+    data[at]=v.x.to_f32()
+    data[at+1]=v.y.to_f32()
+    data[at+2]=v.z.to_f32()
+    data[at+3]=v.w.to_f32()
+}
+priv fn worldTo(obj: three.Object3D, mut data: [f32], at: u64) {
+    let transform = obj.matrixWorld().get()
+    for j: u64 in 0..16 { data[at+j]=transform.elements[j].to_f32() }
+}
+
+// Layout in floats. Camera matrix and lens (20), lighting vectors (60),
+// followed by one column-major model matrix and visibility flag per batch.
+pub fn writeView(mut a: App, mut data: [f32]) {
+    if data.len() < 80+17*a.parts.len() { return }
+    let values = pose(mut a)
+    let s = a.run
+    let stops = headlightStops(s.walls,s.px,s.pz,s.yaw)
+    a.scene.updateMatrixWorld(true)
+    a.camera.updateMatrixWorld(true)
+    worldTo(a.camera,mut data,0)
+    data[16]=a.camera.fov().to_f32()
+    data[17]=a.aspect.to_f32()
+    data[18]=0.075
+    data[19]=132.0
+    for i: u64 in 0..7 { vectorTo(values[i],mut data,20+i*4) }
+    for i: u64 in 0..8 { vectorTo(stops[i],mut data,48+i*4) }
+    for i: u64 in 0..a.parts.len() {
+        let obj = a.parts[i].node
+        let at = 80+17*i
+        worldTo(obj,mut data,at)
+        data[at+16] = if obj.visible() { 1.0 } else { 0.0 }
+    }
+}

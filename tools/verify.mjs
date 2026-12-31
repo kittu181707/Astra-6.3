@@ -44,7 +44,7 @@ for(const name of files){
 const html=source('index.html')
 const revision=html.match(/src="main\.js\?v=([a-f0-9]{12})"/)?.[1]
 assert(revision,'stale release metadata')
-for(const [name,ref] of [['app.js','app.wasm'],['engine.js','bell.lcm'],['main.js','engine.js'],['main.js','store.json'],['assets/index.js',"' + url + '"],['soundscape.js','.mp3']]){
+for(const [name,ref] of [['app.js','app.wasm'],['engine.js','webgl.js'],['webgl.js','webgl-renderer.js'],['webgl-shaders.js','materials-gl.js'],['engine.js','bell.lcm'],['main.js','engine.js'],['main.js','store.json'],['assets/index.js',"' + url + '"],['soundscape.js','.mp3']]){
  assert(source(name).includes(ref+'?v='+revision),'missing version in '+name+' for '+ref)
 }
 // The warm-up module and the ThreeBlood loader must request exactly the
@@ -102,7 +102,7 @@ const wasm=read(file('app.wasm'))
 assert(WebAssembly.validate(wasm),'invalid WebAssembly')
 const module=new WebAssembly.Module(wasm),names=WebAssembly.Module.exports(module).map(m=>m.name)
 assert.equal(WebAssembly.Module.imports(module).length,0)
-for(const name of ['memory','load_part','new_shift','controls','dispose','blood_alloc','blood_free','start','frame','resize','device_features','seed_math','__wasm_call_ctors'])assert(names.includes(name),'missing wasm export '+name)
+for(const name of ['memory','load_part','view_part','view_pose','new_shift','controls','dispose','blood_alloc','blood_free','start','frame','resize','device_features','seed_math','__wasm_call_ctors'])assert(names.includes(name),'missing wasm export '+name)
 for (const font of ['barlow','barlow-condensed','ibm-plex-mono'])assert(source('fonts/'+font+'.txt').includes('OPEN FONT LICENSE'))
 console.log('Browser dependencies, fonts, licenses, textures, WASM and UI references verified')
 const compressed=read(file('assets/bell.lcm'))
