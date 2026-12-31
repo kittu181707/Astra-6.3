@@ -5,8 +5,8 @@ Game logic and simulation in Blood. Rendering with ThreeBlood, WGSL and WebGPU.
 The browser host supplies input, audio, storage and the interface.
 
 Original market architecture, shelving, cart, lighting, apparition and character
-fitting are built in the project's authoring tools. Stock labels and illustrated
-menu backgrounds were made with OpenAI ImageGen. The sound effects combine
+fitting are built in the project's authoring tools. Stock labels, adverts, the exterior plate
+and illustrated menu backgrounds were made with OpenAI ImageGen. The sound effects combine
 original OpenAI Sound assets, custom edits and Web Audio synthesis.
 The store announcements use an original script and a synthetic voice from OpenAI Sound.
 

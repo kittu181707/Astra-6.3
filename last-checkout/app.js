@@ -1,5 +1,5 @@
 // Loads the Blood app and runs its frames. The page and the worker use it.
-import { named } from './trap.js'
+import { named } from './trap.js?v=cfac72840cfc'
 
 const capacity = 1 << 18
 // The bytes of files and pictures that go into one frame.
@@ -40,7 +40,7 @@ export const FEATURES = ['depth-clip-control', 'depth32float-stencil8', 'texture
   'float32-filterable', 'float32-blendable', 'clip-distances', 'dual-source-blending', 'subgroups', 'core-features-and-limits', 'texture-formats-tier1', 'texture-formats-tier2']
 export const featureBits = device => FEATURES.reduce((bits, name, i) => device.features.has(name) ? bits | 1 << i : bits, 0)
 export async function open(width, height, close, time, features = 0) {
-  const module = await fetch('./app.wasm').then(r => { if (!r.ok) throw Error('Engine download failed'); return r.arrayBuffer() }).then(b => WebAssembly.compile(b))
+  const module = await fetch('./app.wasm?v=cfac72840cfc').then(r => { if (!r.ok) throw Error('Engine download failed'); return r.arrayBuffer() }).then(b => WebAssembly.compile(b))
   if (WebAssembly.Module.imports(module).length) throw Error('Unexpected Wasm import')
   const wasm = named((await WebAssembly.instantiate(module)).exports)
   wasm.__wasm_call_ctors()

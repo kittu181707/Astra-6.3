@@ -1,7 +1,7 @@
-import {createEngine} from './engine.js'
-import {inputKind,resetInput,bindInput,readInput} from './input-host.js'
-import {stock,display,newHud,duration,points} from './hud.js'
-import {ambient,cue,unlock,mix,disposeSound,farewell} from './soundscape.js'
+import {createEngine} from './engine.js?v=cfac72840cfc'
+import {inputKind,resetInput,bindInput,readInput} from './input-host.js?v=cfac72840cfc'
+import {stock,display,newHud,duration,points} from './hud.js?v=cfac72840cfc'
+import {ambient,cue,unlock,mix,disposeSound,farewell} from './soundscape.js?v=cfac72840cfc'
 
 const $=id=>document.getElementById(id)
 const icon=name=>'<svg class="icon" aria-hidden="true"><use href="#ic-'+name+'"/></svg>'
@@ -331,7 +331,7 @@ async function start(){
  menuText()
  try{
     if(!engine){
-      manifest??=fetch('./store.json').then(r=>r.json())
+      manifest??=fetch('./store.json?v=cfac72840cfc').then(r=>r.json())
       initializing??=createEngine(game,db.quality,progress,fail)
       const [instance,store]=await Promise.all([initializing,manifest])
       engine=instance

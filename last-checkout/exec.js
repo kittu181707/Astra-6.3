@@ -1,8 +1,8 @@
 // Runs the command streams that src/gpu/ writes. The stream layout is in src/gpu/stream.blood and the
 // arguments of each code are in src/gpu/commands.blood. This file holds no scene, material or light logic.
-import { dfg } from './dfg.js'
-import { audio } from './audio.js'
-import { screen } from './screen.js'
+import { dfg } from './dfg.js?v=cfac72840cfc'
+import { audio } from './audio.js?v=cfac72840cfc'
+import { screen } from './screen.js?v=cfac72840cfc'
 const decoder = new TextDecoder()
 const DFG_VIEW = 0xfffffffe, DFG_SAMPLER = 0xffffffff
 const SHADER = 1, VALIDATION = 2, LOST = 3, READ = 4

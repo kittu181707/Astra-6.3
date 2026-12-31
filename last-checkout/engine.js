@@ -1,7 +1,7 @@
-import { open, featureBits } from './app.js'
-import { adapterRecord } from './adapter.js'
-import { executor } from './exec.js'
-import { assets } from './assets/index.js'
+import { open, featureBits } from './app.js?v=cfac72840cfc'
+import { adapterRecord } from './adapter.js?v=cfac72840cfc'
+import { executor } from './exec.js?v=cfac72840cfc'
+import { assets } from './assets/index.js?v=cfac72840cfc'
 
 const nextPaint = () => new Promise(resolve => requestAnimationFrame(resolve))
 const maxBytes = 32 * 1024 * 1024
@@ -28,7 +28,7 @@ export async function unpack(raw) {
 }
 
 async function upload(app,progress){
-  const response=await fetch('./assets/bell.lcm')
+  const response=await fetch('./assets/bell.lcm?v=cfac72840cfc')
   if(!response.ok)throw Error('Could not download the store')
   const parts=await unpack(await response.arrayBuffer())
   const bytes=Math.max(...parts.map(part=>part.src.byteLength))
@@ -128,7 +128,7 @@ export async function createEngine(canvas,quality,progress,failure){
     while(pending>0){
       if(problem)throw problem
       if(performance.now()>until)throw Error('The store textures took too long to load')
-      progress('Focusing the lenses…',72+Math.min(loaded,4)*4)
+      progress('Focusing the lenses…',72+Math.min(loaded,5)*3.2)
       await nextPaint()
     }
     progress('Unlocking checkout…',94)
