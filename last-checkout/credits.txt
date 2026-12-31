@@ -1,0 +1,46 @@
+LAST CHECKOUT
+Bell's Market — Night staff
+
+Game logic and simulation in Blood. Rendering with ThreeBlood, WGSL and WebGPU.
+The browser host supplies input, audio, storage and the interface.
+
+Original market architecture, shelving, cart, lighting, apparition and character
+fitting are built in the project's authoring tools. Stock labels and illustrated
+menu backgrounds were made with OpenAI ImageGen. The sound effects combine
+original OpenAI Sound assets, custom edits and Web Audio synthesis.
+The store announcements use an original script and a synthetic voice from OpenAI Sound.
+
+Third-party resources
+
+Blood compiler and standard library
+https://github.com/anomalyco/blood
+Copyright (c) 2026 Anomaly. MIT.
+
+ThreeBlood
+https://github.com/ThreeNativeHQ/threeblood
+Copyright (c) 2026 João Paulo Furtado. MIT.
+Includes code based on three.js by the three.js authors.
+See engine-license.txt for the engine notices and license terms.
+
+MakeHuman community assets, CC0
+https://github.com/makehumancommunity/makehuman
+https://github.com/makehumancommunity/makehuman-assets
+The rider is fitted and posed from the MakeHuman base mesh, default weights,
+caucasian-female-young target, male_casualsuit05, shoes05, ponytail01 and
+young_caucasian_female skin. Credit to Data Collection AB, Joel Palmius,
+Jonas Hauquier and the MakeHuman contributors.
+
+Poly Haven, CC0
+https://polyhaven.com/a/terrazzo_tiles
+https://polyhaven.com/a/worn_tile_floor
+https://polyhaven.com/a/damaged_plaster
+https://polyhaven.com/a/rough_wood
+https://polyhaven.com/a/rusty_painted_metal
+https://polyhaven.com/a/wood_table_worn
+https://polyhaven.com/a/square_tiled_wall
+Albedo, roughness and tangent normals were resized, repacked and combined
+with procedural variation for this game.
+
+Barlow, Barlow Condensed and IBM Plex Mono, SIL Open Font License 1.1
+Complete notices are bundled in fonts/barlow.txt, fonts/barlow-condensed.txt
+and fonts/ibm-plex-mono.txt.
