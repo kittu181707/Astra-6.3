@@ -4,16 +4,24 @@ import {featureBits,open} from './app.js'
 import {adapterRecord} from './adapter.js'
 import {executor} from './exec.js'
 import {assets} from './assets/index.js'
+import {marketBytes} from './market-format.js'
+import {prepareMaterials,materials} from './loading.js'
 const width=2560,height=1440
 const adapter=await navigator.gpu.requestAdapter()
 const device=await adapter.requestDevice()
 const show=msg=>console.error(String(msg))
 device.onuncapturederror=e=>show(e.error.message)
+const paths=new Set()
+const requestMaterial=prepareMaterials(new AbortController().signal,(url,init)=>{
+ if(paths.has(url))throw Error('Duplicate preload '+url)
+ paths.add(url)
+ return fetch(url,init)
+})
 const app=await open(width,height,0,0,featureBits(device))
 if(!app.wasm.plate||app.wasm.controls)throw Error('Expecting art module')
 app.push(30,adapterRecord(adapter,device))
 let received=0
-const loader=assets((k,v,b)=>{if(k===32)received++;if(k===33)show('Texture error');app.push(k,v,b)},app.memory,device)
+const loader=assets((k,v,b)=>{if(k===32)received++;if(k===33)show('Texture error');app.push(k,v,b)},app.memory,device,requestMaterial)
 // A standalone offscreen GPU color buffer. No surface is shown to the user.
 let color
 const ctx={
@@ -26,7 +34,7 @@ const output={width,height,style:{},getContext:()=>ctx}
 const exec=executor(device,output,app.memory,app.push,show,undefined,loader.request)
 const world=await fetch('./store.json').then(r=>r.json())
 const raw=await fetch('./assets/bell.lcm').then(r=>r.arrayBuffer())
-const source=new Uint8Array(raw)[0]===31?await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():raw
+const source=await marketBytes(raw)
 const words=new Uint32Array(source)
 let off=2
 const {wasm,handle}=app
@@ -87,6 +95,7 @@ console.log('Geometry loaded')
 await exec.execute(app.frame(0))
 await device.queue.onSubmittedWorkDone()
 for(let j=0;j<350&&received<5;j++)await new Promise(r=>setTimeout(r,55))
+if(paths.size!==materials.length||received!==materials.length)throw Error('Missing plate material')
 console.log('Maps',received)
 await exec.execute(app.frame(0))
 await device.queue.onSubmittedWorkDone()

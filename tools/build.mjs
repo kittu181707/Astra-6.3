@@ -38,10 +38,14 @@ function host(){
   if (existsSync(join(out,'microphone.js'))) unlinkSync(join(out,'microphone.js'))
   mkdirSync(join(out,'assets'),{recursive:true})
   copy(join(tb,'host/web/input.js'),join(out,'input.js'))
-  copy(join(tb,'host/web/assets/index.js'),join(out,'assets/index.js'))
+  const assets=txt('host/web/assets/index.js')
+    .replace('function assets(push, memory, device)', 'function assets(push, memory, device, requestFile = globalThis.fetch.bind(globalThis))')
+    .replace("return fetch('./assets/' + url,", "return requestFile('./assets/' + url,")
+  assert(assets.includes('requestFile =') && assets.includes("return requestFile('./assets/' + url,"))
+  write(join(out,'assets/index.js'),assets)
   write(join(out,'app.js'),txt('host/web/gpu/app.js')
     .replace('memory: wasm.memory, stress,','memory: wasm.memory, stress, wasm, handle: app,')
-    .replace("WebAssembly.compileStreaming(fetch('./app.wasm'))","fetch('./app.wasm').then(r => { if (!r.ok) throw Error('Engine download failed'); return r.arrayBuffer() }).then(b => WebAssembly.compile(b))"))
+    .replace("WebAssembly.compileStreaming(fetch('./app.wasm'))","fetch('./app.wasm').then(async r => { if (!r.ok) throw Error('Engine download failed'); if (WebAssembly.compileStreaming && r.headers.get('content-type') === 'application/wasm') return WebAssembly.compileStreaming(r); return WebAssembly.compile(await r.arrayBuffer()) })"))
   write(join(out,'engine-license.txt'),txt('LICENSE')+'\n'+txt('src/core/LICENSE-three')+'\n'+code('art/blood-license.txt'))
   if (!probe) {
     cpSync('public',out,{recursive:true})
@@ -49,6 +53,8 @@ function host(){
   }
   else if (plate) {
     copy('tools/plate.html',join(out,'index.html'))
+    copy('public/market-format.js',join(out,'market-format.js'))
+    copy('public/loading.js',join(out,'loading.js'))
     copy('public/store.json',join(out,'store.json'))
     cpSync('public/assets',join(out,'assets'),{recursive:true})
   } else if (existsSync('tools/probe.html')) copy('tools/probe.html',join(out,'index.html'))

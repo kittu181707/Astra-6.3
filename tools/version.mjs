@@ -22,8 +22,8 @@ export function version(out){
      s=s.replace(/(\bfrom\s+['"]\.\.?\/[a-zA-Z0-9_./-]+\.js)(['"])/g,'$1'+suffix+'$2')
        .replace(/(fetch\(['"]\.\/(?:app\.wasm|assets\/bell\.lcm|store\.json))(['"])/g,'$1'+suffix+'$2')
      if(path.endsWith(join('assets','index.js'))){
-       assert(s.includes("fetch('./assets/' + url,"),'Unexpected texture loader')
-       s=s.replace("fetch('./assets/' + url,", "fetch('./assets/' + url + '"+suffix+"',")
+       assert(s.includes("requestFile('./assets/' + url,"),'Unexpected texture loader')
+       s=s.replace("requestFile('./assets/' + url,", "requestFile('./assets/' + url + '"+suffix+"',")
      }
      if(path.endsWith('soundscape.js'))s=s.replace("name+'.mp3'","name+'.mp3"+suffix+"'")
    }

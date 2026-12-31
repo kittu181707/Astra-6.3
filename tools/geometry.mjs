@@ -1,6 +1,7 @@
 // Offline model authoring. Dimensions are in metres. Quads are CCW outside.
 // Each part becomes a single indexed ThreeBlood draw, independent of box count.
-import {gzipSync} from 'node:zlib'
+import {pack} from './pack.mjs'
+import {units} from '../public/market-format.js'
 import {writeFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 
@@ -175,7 +176,7 @@ export function exportScene(file){
    const data=new Float32Array(vs.length+ix.length+12*instances.length)
    for(let i=0;i<vs.length;i++){
      const k=i%12
-     const rate=k<3?2048:k<6?127:k<8?65535:255
+     const rate=units[k]
      data[i]=Math.round(vs[i]*rate)/rate
    }
    data.set(ix,vs.length)
@@ -188,7 +189,7 @@ export function exportScene(file){
    physical+=ix.length/3
    total+=ix.length/3*Math.max(instances.length,1)
  }
- const packed=gzipSync(Buffer.concat(buffers),{level:8})
+ const packed=pack(Buffer.concat(buffers))
  writeFileSync(file,packed)
  const stats={draws:batches.length,vertices,physical,triangles:total,bytes:packed.length}
  console.log(stats)

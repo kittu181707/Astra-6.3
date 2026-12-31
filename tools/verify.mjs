@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {resolve,join,relative,extname,dirname} from 'node:path'
 import {strict as assert} from 'node:assert'
 import {gunzipSync} from 'node:zlib'
+import { expand, marketBytes, deltaLCM } from '../dist/market-format.js'
 import {createHash} from 'node:crypto'
 import sharp from 'sharp'
 const base=resolve('dist')
@@ -45,6 +46,47 @@ assert(revision,'stale release metadata')
 for(const [name,ref] of [['app.js','app.wasm'],['engine.js','bell.lcm'],['main.js','engine.js'],['main.js','store.json'],['assets/index.js',"' + url + '"],['soundscape.js','.mp3']]){
  assert(source(name).includes(ref+'?v='+revision),'missing version in '+name+' for '+ref)
 }
+// The warm-up module and the ThreeBlood loader must request exactly the
+// same versioned files. Exercise download reuse separately from the game.
+const {materials,prepareMaterials,PixelBudget}=await import('../dist/loading.js?v='+revision)
+const maps=Array.from(read('game/look.blood','utf8').matchAll(/sheet\("([a-zA-Z0-9_.-]+)"/g),m=>m[1])
+assert.deepEqual([...materials].sort(),maps.sort())
+assert(source('assets/index.js').includes("return requestFile('./assets/' + url + '?v="+revision+"'"))
+const requests=[]
+const abort=new AbortController()
+const queue=prepareMaterials(abort.signal,async url=>{
+ requests.push(url)
+ return new Response(url)
+})
+assert.equal(requests.length,materials.length)
+for(const name of materials){
+ const url='./assets/'+name+'?v='+revision
+ assert.equal(await (await queue(url)).text(),url)
+}
+assert.equal(requests.length,materials.length,'duplicate prefetched textures')
+abort.abort()
+await assert.rejects(queue('unused'),{name:'AbortError'})
+const misses=new Map()
+const retry=prepareMaterials(new AbortController().signal,async url=>{
+ const count=misses.get(url)||0
+ misses.set(url,count+1)
+ if(!count)throw Error('interrupted warm-up')
+ return new Response('loaded')
+})
+const key=requests[0]
+assert.equal(await (await retry(key)).text(),'loaded')
+assert.equal(misses.get(key),2)
+const pixels=new PixelBudget()
+for(let j=0;j<176;j++)pixels.step(1/60)
+pixels.step(.135)
+assert.equal(pixels.scale,1,'reduced on a single spike')
+for(let j=0;j<100;j++)pixels.step(.109)
+assert.equal(pixels.scale,.625,'no response to persistent slow frames')
+for(let j=0;j<2200;j++)pixels.step(1/60)
+assert.equal(pixels.scale,1,'never recovered quality')
+pixels.reset()
+assert.equal(pixels.count,0)
+console.log('Verified material download reuse, recovery and pixel budgets')
 const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])
 assert.equal(ids.length,new Set(ids).size,'duplicate element id')
 for(const [,symbol]of html.matchAll(/href="#([^"]+)"/g))assert(ids.includes(symbol),'missing SVG '+symbol)
@@ -52,7 +94,7 @@ const ui=['hud.js','main.js','input-host.js'].map(source).join('\n')
 for(const [,key]of ui.matchAll(/\$\('([a-zA-Z0-9-]+)'\)/g)){
  assert(ids.includes(key)||ui.includes('id="'+key+'"')||ui.includes("cta('"+key+"'"),'missing element '+key)
 }
-for(const f of ['intercom.mp3','closing.mp3','roof.mp3','storm.mp3','casters.mp3','cold.mp3','hollow.mp3','breaker.mp3','skid.mp3','parcel.mp3','impact.mp3','drawer.mp3','bell.lcm','labels.webp','title.webp','till.webp','stock.webp','radiance.png','bounce.png','grain.webp','terrazzo.webp']){
+for(const f of ['intercom.mp3','closing.mp3','roof.mp3','storm.mp3','call.mp3','snarl.mp3','casters.mp3','cold.mp3','hollow.mp3','breaker.mp3','skid.mp3','parcel.mp3','impact.mp3','drawer.mp3','bell.lcm','labels.webp','title.webp','till.webp','stock.webp','radiance.png','bounce.png','grain.webp','terrazzo.webp']){
  assert(statSync(file('assets/'+f)).size>1000,f)
 }
 const wasm=read(file('app.wasm'))
@@ -62,7 +104,17 @@ assert.equal(WebAssembly.Module.imports(module).length,0)
 for(const name of ['memory','load_part','new_shift','controls','dispose','blood_alloc','blood_free','start','frame','resize','device_features','seed_math','__wasm_call_ctors'])assert(names.includes(name),'missing wasm export '+name)
 for (const font of ['barlow','barlow-condensed','ibm-plex-mono'])assert(source('fonts/'+font+'.txt').includes('OPEN FONT LICENSE'))
 console.log('Browser dependencies, fonts, licenses, textures, WASM and UI references verified')
-const scene=gunzipSync(read(file('assets/bell.lcm')))
+const compressed=read(file('assets/bell.lcm'))
+const delta=gunzipSync(compressed)
+assert.equal(delta.readUInt32LE(),deltaLCM)
+const scene=Buffer.from(await marketBytes(compressed))
+assert.equal(Buffer.compare(Buffer.from(expand(delta)),scene),0)
+assert.throws(()=>expand(delta.subarray(0,delta.length-3)))
+const oversize=Buffer.from(delta.subarray(0,36))
+oversize.writeUInt32LE(33554436,8)
+assert.throws(()=>expand(oversize),/size/)
+assert.throws(()=>expand(Buffer.concat([delta,Buffer.alloc(2)])),/footer/)
+console.log('Verified streaming market decoder and section bounds')
 assert(scene.length<=32*1024*1024,'model too large for upload')
 const buf=scene.buffer.slice(scene.byteOffset,scene.byteOffset+scene.length)
 const words=new Uint32Array(buf),floats=new Float32Array(buf)

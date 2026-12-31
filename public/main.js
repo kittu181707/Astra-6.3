@@ -359,6 +359,7 @@ async function tick(now){
  if(scene!=='game'||pendingFrame)return
  pendingFrame=true
  try{
+    if(!engine.due(now))return
     const delta=last===0?0:Math.max(0,(now-last)/1000)
     last=now
     const input=readInput(Math.min(delta,.12))

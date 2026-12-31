@@ -33,7 +33,7 @@ try {
       return new Response(bytes.get(file))
     }
     // Scope the test hooks to an in-memory copy, off the production page.
-    const inspect = '\nexport function inspect(){return {ctx,world,loops,buffers,position,speak,sample,tone,rush,blocked,clips,weather,getStrike:()=>stormSource}}'
+    const inspect = '\nexport function inspect(){return {ctx,world,loops,buffers,position,speak,sample,tone,rush,blocked,clips,weather,callLane,attack,getStrike:()=>stormSource}}'
     const db = value => +(20 * Math.log10(Math.max(value, 1e-9))).toFixed(2)
     function measure(data) {
       let sum = 0, peak = 0
@@ -56,7 +56,7 @@ try {
     }
     for (const sr of [44100, 48000]) {
       // Use the same noise input across gain comparisons.
-      for (const mode of ['left', 'right', 'stack', 'reduced', 'mute', 'intercom', 'storm']) {
+      for (const mode of ['left', 'right', 'stack', 'reduced', 'mute', 'intercom', 'storm', 'bellWest', 'bellEast', 'bite', 'softBite']) {
         let state = 1730
         Math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296)
         window.AudioContext = class extends OfflineAudioContext {
@@ -66,9 +66,9 @@ try {
         const url = URL.createObjectURL(new Blob([source, inspect], { type: 'text/javascript' }))
         const m = await import(url)
         URL.revokeObjectURL(url)
-        m.mix({ volume: mode === 'reduced' ? 35 : 100 })
+        m.mix({ volume: mode === 'reduced' ? 35 : 100, nightAudio: mode === 'softBite' })
         m.unlock(true)
-        const { ctx, world, loops, buffers, position, speak, sample, tone, rush, blocked, clips, weather, getStrike } = m.inspect()
+        const { ctx, world, loops, buffers, position, speak, sample, tone, rush, blocked, clips, weather, callLane, attack, getStrike } = m.inspect()
         const t0 = performance.now()
         while (buffers.size < clips.length && performance.now() - t0 < 10000) {
           await new Promise(resolve => setTimeout(resolve, 12))
@@ -93,6 +93,10 @@ try {
           const stroke = getStrike()
           weather(14.06, -18, 0, 1, 1, false)
           if (!stroke || stroke !== getStrike()) throw Error('Missing or repeated thunder')
+        } else if (mode === 'bellWest' || mode === 'bellEast') {
+          callLane(mode === 'bellWest' ? 8 : -8, 23.75, 0)
+        } else if (mode === 'bite' || mode === 'softBite') {
+          attack(mode === 'softBite' ? .61 : 1)
         } else if (mode === 'intercom') {
           if (!speak(0) || !m.announcement() || speak(1)) throw Error('Missing or overlapping PA')
         } else {
@@ -101,6 +105,8 @@ try {
           for (const [name, level] of Object.entries(gains)) loops.get(name).amp.gain.value = level
           position(emitter, .5, .87, 1, 0)
           sample('storm', .54, 1, -.58, .18, 0, .231, 0, world)
+          callLane(7, 16, Math.PI / 3)
+          sample('snarl', .82, .905, 0, .39, .1, .18)
           sample('impact', .72, 1, -.19, .34, 0, .35)
           sample('drawer', .62, 1, .05, .23, 0, .34)
           sample('skid', .22, .84, -.28, .19, 0, .77, .77, world)
@@ -139,6 +145,12 @@ try {
     else assert(row.maxDB > -53, row.mode + ' silent')
     if (row.mode === 'left') assert(row.left > row.right + 2, 'Left panning')
     if (row.mode === 'right') assert(row.right > row.left + 2, 'Right panning')
+    if (row.mode === 'bellWest') assert(row.left > row.right + 4, 'West bell direction')
+    if (row.mode === 'bellEast') assert(row.right > row.left + 4, 'East bell direction')
+    if (row.mode === 'softBite') {
+      const full = meters.find(x => x.sr === row.sr && x.mode === 'bite')
+      assert(row.left < full.left - 2 && row.right < full.right - 2, 'Soft attacks')
+    }
     if (row.mode === 'reduced') {
       const reference = meters.find(x => x.sr === row.sr && x.mode === 'stack')
       assert(row.left < reference.left - 4 && row.right < reference.right - 4, 'Master gain')

@@ -1,12 +1,12 @@
 // Playback only. The listener follows the trolley, but its ears follow the camera.
 // One world bus for continuous sources, one for short cues, one shared station tail.
-const clips=['intercom','closing','casters','hollow','cold','impact','drawer','breaker','skid','parcel','roof','storm']
+const clips=['intercom','closing','casters','hollow','cold','impact','drawer','breaker','skid','parcel','roof','storm','call','snarl']
 const buffers=new Map(), loops=new Map()
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n))
 const random=(a,b)=>a+Math.random()*(b-a)
 let ctx,master,world,transient,roomSend,air,rub,hiss,enabled=true,active=false,facilities=[]
 let beatAt=0,lastAlert=false,clockAt=-1,drifting=false,skidAt=-1,updateAt=0,rumbleAt=0,boltAt=0
-let stormIndex=-1,stormSource=null
+let stormIndex=-1,stormSource=null,callSource=null
 let lastPower=0,duckUntil=0,level=.8,scare=.88,quiet=false,idleTimer
 const tune=(param,value,t=.066)=>param.setTargetAtTime(value,ctx.currentTime,t)
 const gain=(v=1)=>{
@@ -145,7 +145,7 @@ export function unlock(value){
    try{setup()}catch{void ctx?.close();ctx=null;return}
  }
  if(enabled)resume()
- else{stopSpeaker();idle(130)}
+ else{stopSpeaker();stopCall();idle(130)}
  tune(master.gain,enabled?level:0,.018)
  tune(world.gain,active&&enabled?1:0,.04)
 }
@@ -157,6 +157,7 @@ export function ambient(play,reset=false){
  active=play
  if(!play||reset){
    stopSpeaker()
+   stopCall()
    if(stormSource){
      const node=stormSource
      stormSource=null
@@ -273,6 +274,48 @@ function introduction(h){
  if(!welcome)welcome=speak(0)
  else if(visits%3===0&&performance.now()-paStamp>45000)speak(4)
 }
+// The service bell belongs to the till. Its position and the high-frequency
+// roll-off follow the listener even during its long metallic decay.
+function stopCall(){
+ if(!callSource)return
+ const {src,amp}=callSource
+ callSource=null
+ tune(amp.gain,0,.012)
+ src.stop(ctx.currentTime+.062)
+}
+function aimCall(x,z,co,si){
+ if(!callSource)return
+ const dx=-x,dz=23.75-z
+ const back=position(callSource,dx,dz,co,si)
+ const behind=blocked(x,z,dx,dz)
+ const distance=Math.hypot(dx,dz)
+ tune(callSource.f.frequency,(behind?3600:10400)*(1-.40*Math.max(0,back)),.053)
+ tune(callSource.amp.gain,(quiet?.32:.49)*(behind?.84:1)*clamp(1.08-distance*.008,.63,1),.044)
+}
+function callLane(x,z,yaw,delay=.57){
+ const buffer=buffers.get('call')
+ if(!buffer||!enabled)return
+ stopCall()
+ const src=ctx.createBufferSource(),amp=gain(0),f=biquad('lowpass',9900)
+ const stereo=ctx.createStereoPanner?.()
+ src.buffer=buffer
+ src.connect(f).connect(amp)
+ soundField(stereo?amp.connect(stereo):amp,world,0,.38)
+ const node=callSource={src,amp,f,stereo}
+ src.onended=()=>{if(callSource===node)callSource=null}
+ aimCall(x,z,Math.cos(yaw),Math.sin(yaw))
+ src.start(ctx.currentTime+delay)
+}
+function attack(accent){
+ stopSpeaker()
+ stopCall()
+ if(!sample('snarl',.82*scare*accent,.905,0,.39)){
+   sample('hollow',.91*scare*accent,.755,0,.55,.68,0,2.91)
+ }
+ rush(95,2850,.83,.308*scare*accent)
+ tone(94,33,1.55,.31*scare*accent)
+ tone(220,63,.78,.108*scare*accent,'triangle')
+}
 function pickup(h){
  const id=h[23],item=stock[id]
  const dx=item.x-h[4],dz=item.z-h[5]
@@ -282,22 +325,26 @@ function pickup(h){
  // from a wrapped loaf, even before the common scanner beep.
  switch(item.pack){
   case 'Tin':case 'Can':
-    sample('impact',.31,1.32*rate,side,.26,0,0,.29)
+    sample('impact',.23,1.32*rate,side,.26,0,0,.19)
+    sample('impact',.28,1.17*rate,side*.08,.135,0,.31,.32)
     tone(785*rate,749*rate,.224,.071,'sine',.071,side*.26)
     tone(1530*rate,1504*rate,.154,.034,'sine',.067,side*.26)
     break
   case 'Fruit':
     sample('parcel',.34,.87*rate,side,.13)
     tone(174,69,.182,.14,'sine',.009,side)
-    tone(131,88,.126,.054,'sine',.102,side*.24)
+    tone(131,88,.126,.092,'sine',.31,side*.14)
+    tone(141,98,.089,.046,'sine',.437,side*.07)
     break
   default:
-    sample('parcel',.48,rate,side)
+    sample('parcel',.39,rate,side)
+    sample('parcel',.28,.834*rate,side*.07,.15,0,.30,.36)
     rush(913,4210,.146,.095,'bandpass',.016,side*.4)
  }
  tone(1740+Math.min(4,h[19])*46,1780,.158,.102,'sine',.05)
  const zone=Math.floor(id/2)
  if(zone<9 && !(lastPower&(1<<zone)))cutPower(side*.7,.149)
+ if(h[17]===19)callLane(h[4],h[5],h[7])
  if(zone===9)tone(1313,1307,1.14,.12,'sine',.13)
  if(lastPower===0&&performance.now()>=nextWarning && speak(1,.46)){
    nextWarning=performance.now()+100000
@@ -319,6 +366,7 @@ export function cue(id,h){
    case 2:tone(144,117,.24,.113,'triangle');tone(153,118,.18,.07,'triangle',.046);break
    case 3:pickup(h);break
    case 4:case 5:case 6:
+     stopCall()
      sample('drawer',.62,1,0,.23)
      tone(1612,1606,.77,.136,'sine',.146)
      tone(3445,3436,.47,.045,'sine',.151)
@@ -337,12 +385,8 @@ export function cue(id,h){
      break
    case 9:rush(210,2550,.7,.46);tone(65,172,.48,.165,'triangle');break
    case 10:tone(1130,1130,.37,.143);break
-   case 11:
-     stopSpeaker()
-     sample('hollow',.91*scare*accent,.755,0,.55,.68,0,2.91)
-     rush(95,2850,.83,.43*accent)
-     tone(94,33,1.55,.363*accent);tone(220,63,.78,.108*accent,'triangle');break
-   case 12:tone(160,89,1.21,.188,'triangle');rush(1360,86,.66,.205);break
+   case 11:attack(accent);break
+   case 12:stopCall();tone(160,89,1.21,.188,'triangle');rush(1360,86,.66,.205);break
    case 13:rush(8170,1410,.45,.217,'highpass');tone(1649,95,.31,.16,'triangle');break
    case 14:speak(2,.49);cutPower(-.65);cutPower(.53,.24);tone(90,35,1.34,.26,'triangle',.18);break
    case 16:tone(628,637,.169,pa?.061:.105,'triangle');break
@@ -469,6 +513,7 @@ export function soundState(h,threat){
  fridge('freezer',h[4],h[5],co,si,7.7,19.5,h[57])
  fridge('dairy',h[4],h[5],co,si,-8.8,4.6,h[60])
  creature(h,co,si)
+ aimCall(h[4],h[5],co,si)
  if(threat && now>beatAt){
    const scale=quiet?.66:1
    tone(93,41,.27,.247*scale,'sine',0,0,world,.04)

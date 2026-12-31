@@ -48,12 +48,14 @@ The checked-in scene, textures, fonts and audio are release inputs. Rebuilding t
 
 ## Market lighting
 
-The store uses eight height slices of linear RGB lighting and directional information baked from 111 sources. `tools/irradiance.mjs` builds the probe texture alongside the geometry. This lets the cart, shelves, rider, Clerk and wet tiles share area lighting without evaluating a list of lamps on every pixel. The separate moon depth atlas handles the shadows from the arched windows. Probe lighting scales with local power. The red battery lamps stay on.
+The store uses eight height slices of linear RGB lighting and directional information baked from 111 sources. `tools/irradiance.mjs` builds the probe texture alongside the geometry. This lets the cart, shelves, rider, Clerk and wet tiles share area lighting without evaluating a list of lamps on every pixel. The separate moon depth atlas handles the shadows from the arched windows. Each headlamp samples 16 distances to the nearest fixtures. The spotlights, dust and mist share this shadow data. The chase camera uses the same shelf footprints to trace its off-centre boom. Probe lighting scales with local power. The red battery lamps stay on.
 
 `npm run build` and `npm run host` add matching version tags to the module imports, model and image requests. The release check bounds decoded textures and model sections and checks the release tag on the hosted entry point.
 
+The market file uses per-component delta coding with runs of repeated values, then gzip. The packer decodes and compares every value with its source mesh before writing the result. The browser requests the five material maps once, alongside the WebAssembly module and scene, after obtaining a GPU. Sustained slow frames reduce the pixel budget, which rises again when frame times recover.
+
 ## Audio verification
 
-Run `npm run verify:sound` after building with Chrome installed. Set `AUDIO_BROWSER=msedge` to use Edge. A blank document loads the mixer in memory, decodes all twelve assets and checks their loop seams and levels. An offline audio graph measures stereo direction, overlapping transients, master gain, mute, the weather layer and the ceiling intercom at 44.1 and 48 kHz. The check does not open the game, access a microphone, play through speakers or save audio.
+Run `npm run verify:sound` after building with Chrome installed. Set `AUDIO_BROWSER=msedge` to use Edge. A blank document loads the mixer in memory, decodes all fourteen assets and checks their loop seams and levels. An offline audio graph measures stereo direction, overlapping transients, master gain, mute, the weather layer, directional service bell, reduced-intensity attack and ceiling intercom at 44.1 and 48 kHz. The check does not open the game, access a microphone, play through speakers or save audio.
 
 [Asset credits](public/credits.txt) · [ThreeBlood](https://github.com/ThreeNativeHQ/threeblood/tree/521727c5d89a6713236122b284017fab78d02db3) · [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.23)
