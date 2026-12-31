@@ -118,15 +118,28 @@ export const deform=`
   uniform float clock;
   #ifdef RIG
   attribute float joint;
-  uniform mat4 bones[18];
+  uniform mat4 bones[20];
   #endif
   vec3 adjust(vec3 p){
     #ifdef RIG
+      float tipWeight=0.;
+      float span=0.;
       if(joint>=10. && joint<16.){
-        p.x+=sin(7.*clock+joint*1.3+p.z*3.)*max(0.,-p.z)*.15;
-        p.y+=sin(5.*clock+joint*.46+p.x*8.)*.014;
+        float len=joint<13.?.327:.229;
+        float end=clamp(-p.z/len,0.,1.);
+        float j=mod(joint-10.,3.);
+        float ripples=(j+end)*1.28+clock*5.8+p.x*8.;
+        p.y+=sin(ripples)*.022;
+        p.x+=sin(clock*5.1+(j+end)*1.8)*.017;
+        span=len;
+        tipWeight=j<1.99?end:0.;
       }
-      return (bones[int(joint)]*vec4(p,1.)).xyz;
+      vec3 posed=(bones[int(joint)]*vec4(p,1.)).xyz;
+      if(tipWeight>.0){
+        vec3 tip=(bones[min(15,int(joint)+1)]*vec4(p+vec3(0.,0.,span),1.)).xyz;
+        posed=mix(posed,tip,tipWeight);
+      }
+      return posed;
     #else
       if(pigment.a < -.5) {
         float bend=clamp((p.y-.78)*.81,0.,1.);

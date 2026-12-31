@@ -2,7 +2,7 @@
 
 **Steal a diamond with your past selves.** Stand on a security plate to record your first route. After time rewinds, your echo holds it down while you take a different path. Even getting caught helps, because the patrols can follow a decoy on the next take.
 
-[Play Double Take](https://kittu181707.github.io/Astra-6.3/) · [Art and audio notes](docs/art-direction.md) · [Credits and licenses](public/licenses.txt)
+[Play Double Take](https://kittu181707.github.io/Astra-6.3/) · [Rendering and tests](docs/rendering.md) · [Art and audio notes](docs/art-direction.md) · [Credits and licenses](public/licenses.txt)
 
 ![Double Take artwork showing the jewel thief and their echo](public/cover.webp)
 
@@ -19,10 +19,13 @@ Use a current WebGL 2 browser on a laptop, desktop or phone. Landscape gives the
 | Move | WASD or arrow keys | Click or tap a destination, or drag on a touchscreen |
 | Dash | Space | Dash button |
 | Record a decoy | R | Rewind button |
+| Switch between overview and follow | C | Camera button |
 | Pause | Esc or P | Pause button |
 | Toggle sound | M | Speaker button |
 
 A dash can slip through a guard or cross an active laser. Plan for the cooldown. Every rewind starts a fresh countdown, but your total active time across takes affects your score. Timed-out or intercepted routes reappear as distractions. You can have four active echoes. The oldest spare decoy leaves when the crew fills up, and plate holders stay.
+
+After an escape, select **Watch escape** to review the winning take and its echoes from a moving camera. Pause, scrub to a close call and switch to a wide view to plan your next run.
 
 Choose from three contracts or a daily variation that changes at midnight UTC. Progress, best results and preferences are local to the browser. No analytics, sign-in or remote saves.
 
@@ -45,7 +48,7 @@ npm run preview
 
 ## Design
 
-- The renderer batches procedural museum geometry. Fixed-camera reflections, contact shadows and a painted light atlas keep the per-frame cost small. The thief, guards and echoes use animated joint matrices.
+- The renderer batches the museum and shades it with a synthetic HDR environment, two diffuse light bounces, soft shadows and a live planar reflection. The 20-joint character rigs plant their boots with inverse kinematics. See [how the graphics work](docs/rendering.md).
 - A fixed 60 Hz simulation runs independently of the display refresh rate. Each take stores positions, orientation, stride and dash state. Guards react to the saved poses using the same cover tests that clip the vision cones.
 - Auto graphics follow measured frame times. Eco reduces the pixel count and disables ambient particles. Turn on the performance display in Settings to see frame time, resolution scale and draw calls.
 

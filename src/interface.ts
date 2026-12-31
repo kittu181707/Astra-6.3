@@ -44,7 +44,7 @@ export function hud(job:Job,p:Profile) {
         <b id="time">00:30</b>
         <span><i></i> Take <em id="take">01</em></span>
       </div>
-      <div class="tools"><span class="total" title="Optional gold"><i class="coin"></i><b id="coins">0</b> / 3</span>${audio(p)}${tool('pause','pause','Pause (Esc)')}</div>
+      <div class="tools"><span class="total" title="Optional gold"><i class="coin"></i><b id="coins">0</b> / 3</span>${tool('camera','camera','Switch camera (C)')}${audio(p)}${tool('pause','pause','Pause (Esc)')}</div>
     </div>
     <div id="target" class="guide"></div>
     <div id="you" class="guide self">You${icon('down')}</div>
@@ -94,7 +94,7 @@ export function help(paused:boolean){
     explain('plate','Hold a blue plate','Stand still on it for half a second. Time rewinds and a blue echo repeats your route, holding the plate for you.')+
     explain('gem','Steal the diamond','Get every plate held at once. Walk into the diamond, then run back to the green exit. Gold tokens are optional.')+
     explain('echo','Turn a mistake into a decoy','If caught, your next take gets an echo that can fool guards. You can also rewind early. Each take has its own clock.')+
-    `<div class="bindings"><span>${key('WASD')} ${key('↑←↓→')} Move</span><span>${key('Space')} Dash through danger</span><span>${key('R')} Rewind</span><span>${key('Esc')} Pause</span></div>
+    `<div class="bindings"><span>${key('WASD')} ${key('↑←↓→')} Move</span><span>${key('Space')} Dash through danger</span><span>${key('R')} Rewind</span><span>${key('C')} Camera</span><span>${key('Esc')} Pause</span></div>
     <p class="sub">Click or tap to move. On touchscreens, drag to steer. Use a WebGL 2 browser with a keyboard, mouse or touchscreen. Landscape works best.</p>`+
     action(paused?'back':'start',paused?'Got it':'Start heist','next'))
 }
@@ -102,7 +102,7 @@ export function settings(data:Profile){
   const toggle=(label:string,id:string,on:boolean)=>`<button class="option" data-do="${id}" aria-pressed="${on}">${label}<span>${on?'On':'Off'}</span></button>`
   return frame('Settings','Preferences',`<div class="option static">Graphics<div class="switch">${['auto','high','eco'].map(v=>`<button data-do="quality-${v}" aria-pressed="${v===data.quality}">${v}</button>`).join('')}</div></div>
     <p class="sub">Auto adjusts resolution for the frame rate. Eco lowers resolution and cuts particles. High favors detail.</p>`+
-    toggle('Sound','sound',!data.muted)+toggle('Motion effects','effects',data.effects)+toggle('Performance display','stats',data.stats)+
+    toggle('Sound','sound',!data.muted)+toggle('Motion effects','effects',data.effects)+toggle('Follow camera','follow',!!data.follow)+toggle('Performance display','stats',data.stats)+
     action('back','Done','check'))
 }
 export function pause(job:Job){

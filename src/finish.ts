@@ -32,17 +32,21 @@ const scatter=`
     vec3 sc=(sunProjection*vec4(w,1.)).xyz*.5+.5;
     vec3 ds=(sunProjection*vec4(d,0.)).xyz*.5;
     float optical=0.,lit=0.;
-    for(int i=0;i<14;i++){
-      // Keep the sample count constant across a quad for D3D derivatives.
-      float free=textureLod(depthSun,sc,0.)*step(float(i)+.5,stepCount);
+    #pragma unroll_loop_start
+    for ( int i = 0; i < 14; i ++ ) {
+      {
+      float enabled=step(float(UNROLLED_LOOP_INDEX)+.5,stepCount);
+      float free=textureLod(depthSun,sc,0.)*enabled;
       float fog=textureLod(relief,w.xz*.066+vec2(.009,-.006)*clock+w.y*.063,2.).b;
       float smoke=smoothstep(.25,.83,fog)*.28+.39;
       float density=smoke*exp(-.23*w.y)*(1.-smoothstep(5.4,7.,w.z))*dt;
-      optical+=density*step(float(i)+.5,stepCount);
+      optical+=density*enabled;
       lit+=free*density;
       w+=d;
       sc+=ds;
+      }
     }
+    #pragma unroll_loop_end
     float cosTheta=max(0.,dot(-dir,keyLight));
     float phase=.00256+.0078*pow(cosTheta,2.);
     vec3 cloud=daylight*lit*phase*(.65+.35*water);
@@ -142,6 +146,7 @@ export class Finish {
   private camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
   private color:T.WebGLRenderTarget
   private fog:T.WebGLRenderTarget
+  private samples?:number
   private glow:T.WebGLRenderTarget[]
   private blur:T.ShaderMaterial
   private merge:T.ShaderMaterial
@@ -176,6 +181,21 @@ export class Finish {
       this.quad.material=mat
       renderer.setRenderTarget(target)
       renderer.render(this.quad,this.camera)
+    }
+    // Only allocate a multisample buffer when both the color and depth
+    // attachment support it. Some WebGL 2 drivers expose multisampled RGBA8
+    // but do not offer a resolve path for floating point color.
+    if(this.samples===undefined){
+      const gl=renderer.getContext() as WebGL2RenderingContext
+      const choices=(format:number)=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES) as Int32Array|null
+      const rgba=choices(this.color.texture.type===T.HalfFloatType?gl.RGBA16F:gl.RGBA8)
+      const depth=choices(gl.DEPTH_COMPONENT24)
+      this.samples=[4,2].find(n=>rgba?.includes(n)&&depth?.includes(n))??0
+    }
+    const samples=detail===2?this.samples:0
+    if(this.color.samples!==samples){
+      this.color.dispose()
+      this.color.samples=samples
     }
     this.color.setSize(w,h)
     renderer.setRenderTarget(this.color)

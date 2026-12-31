@@ -19,8 +19,12 @@ export class Screening {
   private cursor=0
   private stopped=false
   private follow=true
+  private wasFollowing:boolean
   constructor(ui:HTMLElement,sim:Heist,view:View,sound:Sound,follow:boolean){
     this.view=view
+    this.wasFollowing=view.follow
+    view.follow=false
+    view.resetCamera()
     this.original=sim
     this.sound=sound
     this.replay=sim.playback()
@@ -110,6 +114,7 @@ export class Screening {
     this.pause()
     this.clear()
     this.holder.remove()
+    this.view.follow=this.wasFollowing
     this.view.resetCamera()
   }
 }

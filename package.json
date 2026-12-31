@@ -9,7 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "check:browser": "node tests/browser.mjs"
+    "check:browser": "node tests/browser.mjs",
+    "check:camera": "node tests/camera.mjs",
+    "check:perf": "node tests/perf.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.2",

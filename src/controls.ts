@@ -34,6 +34,10 @@ export class Controls {
     const aim=(x:number,y:number)=>{
       const view=camera(), sim=current()
       if(sim.phase==='rewind')return
+      if(view.intro>0){
+        view.intro=0
+        view.render(sim,0,0)
+      }
       const cursor=new Vector2(x/view.width*2-1,1-y/view.height*2)
       raycaster.setFromCamera(cursor,view.camera)
       if(!raycaster.ray.intersectPlane(y0,dest))return

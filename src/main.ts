@@ -34,7 +34,12 @@ function prefs(){
   document.body.classList.toggle('motion-off',!profile.effects)
   sound.muted=profile.muted
   sound.volume()
-  if(view && profile.quality!==view.quality)view.setQuality(profile.quality)
+  if(view){
+    view.motion=profile.effects
+    view.follow=!!profile.follow
+    if(profile.quality!==view.quality)view.setQuality(profile.quality)
+  }
+  root.querySelector('[data-do="camera"]')?.setAttribute('aria-pressed',String(!!profile.follow))
   if(display)display.stats.hidden=!profile.stats
 }
 function home(){
@@ -87,7 +92,9 @@ function frame(stamp:number){
     sim.step(controls.read(sim))
     elapsed-=STEP
   }
+  if(sim.phase!=='ready')view.intro=0
   view.render(sim,time,delta)
+  root.classList.toggle('opening',view.intro>.12)
   display.update(sim,view,controls,delta)
   pacing.sample(real,view,display.stats)
   if(sim.phase==='won'){
@@ -121,7 +128,8 @@ async function start(job:Job){
       view.setQuality(profile.quality)
       controls=new Controls(canvas,()=>sim,()=>view)
     }
-    if(!sim || sim.job.seed!==job.seed){
+    const newRoom=!sim || sim.job.seed!==job.seed
+    if(newRoom){
       if(view.bay.image!==backdrop){
         view.bay.dispose()
         const background=new Texture(backdrop)
@@ -136,6 +144,10 @@ async function start(job:Job){
     elapsed=previous=finish=time=0
     root.innerHTML=ui.hud(job,profile)
     display=new Display();pacing=new Pacing()
+    prefs()
+    view.resetCamera()
+    view.intro=profile.effects && newRoom && view.width>580?1.72:0
+    root.classList.toggle('opening',view.intro>0)
     if(job.lasers.length)display.say('Dash through red lasers or cross on green.',3.5)
     sim.cue=(kind,point)=>{
       if(sim.phase==='rewind'||kind==='reset')controls.clear()
@@ -207,11 +219,16 @@ function act(id:string){
       const task=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
       task.catch(()=>document.querySelector('[data-do=fullscreen]')?.remove()); break
     }
+    case 'camera':
+      view.intro=0
+      profile.follow=!profile.follow
+      prefs();save(profile)
+      break
     case 'reload':location.reload();break
     default:
       if(id.startsWith('job')){void start(jobs[+id.slice(3)]);break}
       if(id.startsWith('quality-'))profile.quality=id.slice(8) as Quality
-      if(id==='effects'||id==='stats')profile[id]=!profile[id]
+      if(id==='effects'||id==='stats'||id==='follow')profile[id]=!profile[id]
       prefs();save(profile);modal()
       document.querySelector<HTMLElement>(`.overlay [data-do="${id}"]`)?.focus()
   }
@@ -256,6 +273,7 @@ window.addEventListener('keydown',e=>{
       e.preventDefault();buttons[e.shiftKey?buttons.length-1:0]?.focus()
     }
   }
+  if(e.code==='KeyC'&&state==='game'&&!stack.length)act('camera')
   if(e.code==='KeyM')toggleAudio()
 })
 function leave(){

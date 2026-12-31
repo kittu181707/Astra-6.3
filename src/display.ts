@@ -97,7 +97,15 @@ export class Display {
     this.target.classList.toggle('left',pt.x<pad)
     this.target.classList.toggle('right',pt.x>v.width-pad)
     change(this.target.querySelector('button')!,pt.x!==tx && plate>=0 && !s.carrying?'Plate':label)
-    place(this.target,tx,Math.max(v.height*.174,pt.y))
+    // The projected exit can land below the screen in the close view.
+    // Keep the entire tap target between the timer and temporary messages.
+    const compact=v.width<=720 && v.height>v.width
+    const center=Math.abs(tx-v.width*.5)<112
+    const minY=compact?Math.max(210,v.height*.28):
+      center?Math.max(105,v.height*.219):Math.max(99,v.height*.177)
+    const maxY=v.height*(compact?.76:.805)
+    this.target.classList.toggle('above',pt.y<minY-9 && tx===pt.x)
+    place(this.target,tx,clamp(pt.y,Math.min(minY,maxY),maxY))
     const dest=controls.path.at(-1)
     this.pin.hidden=!dest||dist(dest,target)<1.1
     if(!this.pin.hidden){

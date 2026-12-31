@@ -1,4 +1,7 @@
 #game {touch-action:none;cursor:crosshair}
+.opening .guide,.opening #notice {opacity:0;pointer-events:none}
+.opening .guide button {pointer-events:none}
+.top .tool[aria-pressed=true] {color:var(--cyan);border-color:#64eaf5cb}
 .hud {position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 48%,#03081830 73%,#020715b8 109%);isolation:isolate}
 .hud:after {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#030a16eb,#060c1a66 11%,transparent 24%,transparent 84%,#020714e5);pointer-events:none}
 .top,.controls {position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding-inline:var(--margin)}
@@ -27,6 +30,8 @@
 .guide.self svg {width:16px;height:16px}
 .guide.left svg {rotate:90deg}
 .guide.right svg {rotate:-90deg}
+.guide.above {flex-direction:column-reverse}
+.guide.above svg {rotate:180deg}
 .guide.green {color:var(--green)}
 .guide.locked {color:#ffcca5}
 @keyframes bob {50%{transform:translateY(4px)}}
@@ -89,7 +94,9 @@
 @media(max-width:720px) and (orientation:portrait) {
   .mission {position:absolute;top:max(90px,12vh);width:100%;left:0;align-items:center;text-align:center}
   .top {padding-top:max(16px,env(safe-area-inset-top))}
-  .top .tools {gap:8px;width:100%;justify-content:flex-end}
+  .top .tools {gap:4px;width:100%;justify-content:flex-end}
+  .top {padding-inline:12px}
+  .top .tool[data-do=sound] {display:none}
   .total {margin-right:auto}
   .top .tool {width:35px;height:35px}
   .timer {padding:16px 26px 10px}

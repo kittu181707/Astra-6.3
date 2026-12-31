@@ -46,6 +46,14 @@ export class View {
   lighting?:Lighting
   finish?:Finish
   lastFilm=-10
+  follow=false
+  intro=0
+  motion=true
+  cameraMix=0
+  private current=new T.Vector3()
+  private base=new T.PerspectiveCamera()
+  private direction=new T.Vector3()
+  private lastCameraX=0
   frame=0
   look=new T.Vector3()
   ground?:ReturnType<typeof marble>
@@ -68,6 +76,7 @@ export class View {
   resize(){
     const w=this.width=window.innerWidth,h=this.height=window.innerHeight
     poseCamera(this.camera,w,h)
+    poseCamera(this.base,w,h)
     this.setQuality(this.quality)
   }
   setQuality(q:Quality){
@@ -100,8 +109,56 @@ export class View {
     return {x:(offset.x+1)*this.width*.5,y:(1-offset.y)*this.height*.5}
   }
   resetCamera(){
+    this.intro=0
+    this.cameraMix=this.follow?1:0
+    this.look.set(0,.64,-.1)
+    this.current.set(0,0,5)
+    this.lastCameraX=0
+    this.lastFilm=-10
     poseCamera(this.camera,this.width,this.height)
     this.camera.position.x=0
+  }
+  private chase(sim:Heist,turn:number,dt:number){
+    const a=sim.player, cam=this.camera
+    const narrow=Math.max(0,1.24-cam.aspect)
+    const easing=this.motion?1-Math.exp(-dt*9.5):1
+    const followStep=!this.motion?1:1-Math.exp(-dt*6.2)
+    this.current.lerp(offset.set(a.x,0,a.z),easing)
+    this.cameraMix+=((this.follow?1:0)-this.cameraMix)*followStep
+    if(this.cameraMix<.0005)this.cameraMix=0
+    if(this.cameraMix>.9995)this.cameraMix=1
+    this.lastCameraX+=(turn-this.lastCameraX)*easing
+    const f=this.cameraMix
+    const h=clamp(.46-this.current.z*.122,0,1)
+    const distance=7.15+1.58*h+narrow*3.94
+    const height=5.18+2.94*h+narrow*2.35
+    const x=this.current.x*.818
+    // Maintain a screen-aligned movement plane and widen the angle near the
+    // vault. A horizontal follow motion never makes the arrow keys reverse.
+    cam.position.copy(this.base.position)
+    cam.position.x=this.lastCameraX
+    cam.position.lerp(offset.set(x,height,this.current.z+distance),f)
+    this.direction.set(this.lastCameraX,.64,-.1)
+    this.direction.lerp(offset.set(x,.5,this.current.z-1.1+h*.86),f)
+    const fov=this.base.fov+(46+narrow*9-this.base.fov)*f
+    const opening=this.intro>0
+    const push=this.motion && sim.phase==='rewind'?Math.sin(Math.PI*sim.travel):0
+    if(opening){
+      const t=clamp(this.intro/1.72,0,1)
+      const blend=t*t*(3-2*t)
+      cam.position.lerp(offset.set(.57+1.26*t,2.22,9.64+narrow*3),blend)
+      this.direction.lerp(offset.set(0,1.1,4.59),blend)
+      cam.fov=fov+(36+narrow*20-fov)*blend
+      this.intro=Math.max(0,this.intro-dt)
+    }else{
+      cam.fov=fov
+      if(push>0){
+        cam.position.lerp(offset.set(x,6.8,this.current.z+8),push*.43)
+        this.direction.lerp(offset.set(x,1,this.current.z),push*.49)
+      }
+    }
+    cam.lookAt(this.direction)
+    cam.updateProjectionMatrix()
   }
   render(sim:Heist,clock:number,dt:number,film=false){
     if(!this.ground || !this.finish || !this.lighting)return
@@ -129,7 +186,7 @@ export class View {
       this.lastFilm=clock
       cam.fov=39+width*14
       cam.updateProjectionMatrix()
-    }else this.camera.position.x+=(target-this.camera.position.x)*(1-Math.exp(-dt*8))
+    }else this.chase(sim,target,dt)
     const detail=this.quality==='high'?2:this.quality==='eco'?0:1
     this.camera.updateMatrixWorld()
     if(this.stage)this.stage.motes.material.uniforms.height.value=this.renderer.domElement.height
@@ -144,7 +201,7 @@ export class View {
       this.lighting.reflecting(false)
     }
     this.frame++
-    const focus=film?offset.set(sim.player.x,1.16,sim.player.z).distanceTo(this.camera.position):0
+    const focus=film||this.intro>.43?offset.set(sim.player.x,1.16,sim.player.z).distanceTo(this.camera.position):0
     this.finish.render(this.renderer,this.scene,this.camera,detail,focus)
   }
   destroy(){

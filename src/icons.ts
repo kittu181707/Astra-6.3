@@ -23,9 +23,10 @@ import down from 'lucide-static/icons/chevron-down.svg?raw'
 import plate from 'lucide-static/icons/diamond.svg?raw'
 import door from 'lucide-static/icons/door-open.svg?raw'
 import target from 'lucide-static/icons/crosshair.svg?raw'
+import camera from 'lucide-static/icons/camera.svg?raw'
 import info from 'lucide-static/icons/info.svg?raw'
 
-const icons={pause,next,loud,muted,fullscreen,exit,gem,daily,enter,settings,rotate,echo,close,home,play,lock,clock,help,list,zap,check,down,plate,door,target,info}
+const icons={camera,pause,next,loud,muted,fullscreen,exit,gem,daily,enter,settings,rotate,echo,close,home,play,lock,clock,help,list,zap,check,down,plate,door,target,info}
 export type Icon=keyof typeof icons
 export const icon=(id:Icon)=>icons[id].replace('<svg','<svg aria-hidden="true" focusable="false"').replace(/<!--[\s\S]*?-->/,'')
 export const doubleTake=`<svg viewBox="0 0 456 229" class="wordmark" aria-label="Double Take" role="img">

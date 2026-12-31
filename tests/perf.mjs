@@ -5,17 +5,23 @@ import assert from 'node:assert/strict'
 const server=process.env.TEST_URL?null:await preview({preview:{host:'127.0.0.1',port:4330}})
 const base=process.env.TEST_URL??server.resolvedUrls.local[0]
 const browser=await chromium.launch({headless:true,channel:process.env.TEST_BROWSER||undefined})
-const page=await browser.newPage({viewport:{width:1920,height:1080}})
+const page=await browser.newPage({viewport:{width:Number(process.env.PERF_WIDTH||1920),height:Number(process.env.PERF_HEIGHT||1080)}})
+const room=process.env.PERF_ROOM||'job2'
 const click=id=>page.locator('[data-do="'+id+'"]:visible').last().click({timeout:10000})
 const problems=[]
 page.on('pageerror',e=>problems.push(e.message))
+page.on('console',m=>{
+  if(m.type()==='error')problems.push(m.text())
+  if(m.type()==='warning')console.warn(m.text().slice(0,225))
+})
 try{
   await page.goto(base)
   await click('settings')
   await click('stats')
+  if(process.env.QUALITY)await click('quality-'+process.env.QUALITY)
   await click('back')
   await click('jobs')
-  await click('job2')
+  await click(room)
   await page.locator('.hud').waitFor()
   // Four short recordings. Seek different directions to spread the echoes out.
   for(const [i,key] of ['a','d','w','a'].entries()){
@@ -40,7 +46,9 @@ try{
     }
     frames.sort((a,b)=>a-b)
     const n=frames.length
-    const metrics={gpu,frames:n,elapsedMs:Math.round(prev-actualStart),fps:+(n*1000/(prev-actualStart)).toFixed(1),
+    const rgba=Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES))
+    const depth=Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,gl.SAMPLES))
+    const metrics={gpu,samples:{rgba,depth},error:gl.getError(),frames:n,elapsedMs:Math.round(prev-actualStart),fps:+(n*1000/(prev-actualStart)).toFixed(1),
       p50ms:+frames[Math.floor(n*.50)].toFixed(2),p95ms:+frames[Math.floor(n*.95)].toFixed(2),framesOver33ms:frames.filter(t=>t>33.4).length,hud:[...hud]}
     return metrics
   })
@@ -50,7 +58,9 @@ try{
   await page.keyboard.down('a')
   await page.waitForTimeout(1020)
   await page.keyboard.up('a')
-  console.log(await sample)
+  const report=await sample
+  console.log(room,report)
+  assert.equal(report.error,0)
   assert.deepEqual(problems,[])
 }finally{
   await browser.close()

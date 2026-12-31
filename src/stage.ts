@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { type Point, type Job } from './jobs.ts'
-import { type Heist, MAX_TRACKS, CHARGE, laserPhase, type Cue, clamp, type Pose } from './sim.ts'
+import { type Heist, MAX_TRACKS, CHARGE, laserPhase, type Cue, clamp, angleDiff, type Pose } from './sim.ts'
 import { Kit, diamond, type XYZ, PI, TAU } from './model.ts'
 import { Light, Spots } from './light.ts'
 import { Figure, figure } from './actors.ts'
@@ -210,7 +210,9 @@ export class Stage {
       this.aura.put(a.pose.x,1.05,a.pose.z,2.72,3.24,cyan,.27*a.alpha)
       this.trail(a.track.frames,Math.min(sim.tick,a.track.frames.length-1),cyan,.65,23,.55*a.alpha)
     })
-    this.hero.place(sim.phase==='ready'?{...hero,yaw:-.44}:hero,t,1,sim.carrying,sim.seen*.24)
+    const turn=clamp(sim.tick/9,0,1)
+    const yaw=-.44+angleDiff(hero.yaw+.44)*(turn*turn*(3-2*turn))
+    this.hero.place(turn<1?{...hero,yaw}:hero,t,1,sim.carrying,sim.seen*.24)
     this.shadowAt(hero)
     const c=hero.dashing?0xffec87:orange
     l.ring(hero,sim.onPlate>=0?.191:.054,.49,.045,c,.89)

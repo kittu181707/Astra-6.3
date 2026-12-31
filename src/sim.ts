@@ -8,6 +8,7 @@ export const PLATE = 1.06, CHARGE = .56, TAKE = 1.32, EXIT = 1.26
 export const FOV = Math.PI * .36, RANGE = 4.75
 export const MAX_TRACKS = 4
 export const clamp = (v:number,l:number,h:number) => Math.max(l,Math.min(h,v))
+export const strideRate = (speed:number) => 4.92-1.42*clamp((speed-1.2)/3.6,0,1)
 export const dist = (a:Point,b:Point) => Math.hypot(a.x-b.x,a.z-b.z)
 export const bearing = (a:Point,b:Point) => Math.atan2(b.x-a.x,b.z-a.z)
 export const angleDiff = (n:number) => Math.atan2(Math.sin(n),Math.cos(n))
@@ -46,8 +47,8 @@ export function move(a:Pose, dx:number, dz:number, blocks:Block[], r=.32) {
     a.z+=push*pz
   }
   const d=Math.hypot(a.x-x,a.z-z)
-  a.stride+=d*3.55
   a.speed=d*HZ
+  a.stride+=d*strideRate(a.speed)
 }
 export const STAND_RADIUS=1.21
 function keepOffStand(a:Point,gem:Point){

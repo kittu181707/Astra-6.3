@@ -34,6 +34,7 @@ async function enter(page,id='start') {
   await act(page,id)
   await page.locator('.hud').waitFor({timeout:30000})
   console.log('Click to HUD (ms)',Math.round(performance.now()-t))
+  await page.locator('#ui:not(.opening) .hud').waitFor()
 }
 async function readPerformance(page){
   return await page.evaluate(async()=>{
@@ -117,6 +118,7 @@ async function desktop(){
   await capture(page,'contracts')
   await act(page,'job1')
   await waitText(page,'#goal','free blue')
+  await page.locator('#ui:not(.opening) .hud').waitFor()
   await capture(page,'gallery')
   await coord(page,1135,605)
   await waitText(page,'#take','02')
@@ -131,11 +133,13 @@ async function desktop(){
   await act(page,'jobs')
   await act(page,'job2')
   await waitText(page,'#goal','free blue')
+  await page.locator('#ui:not(.opening) .hud').waitFor()
   await capture(page,'crown')
   await act(page,'pause')
   await act(page,'menu')
   await act(page,'daily')
   await waitText(page,'.mission','Midnight Shift')
+  await page.locator('#ui:not(.opening) .hud').waitFor()
   await capture(page,'daily')
   await page.reload()
   await waitText(page,'nav','Continue heist')
