@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { furnish } from './street.js'
+import { walkingShadow } from './shadow.js'
+import { createThief, pedestrians } from './thief.js'
 import { grandTourer } from './car.js'
 import { shops, coupe } from './rules.js'
 const PI = Math.PI
@@ -52,7 +55,8 @@ export async function createWorld(canvas) {
       ['Diffuse', 'nor_gl', 'Rough'].map((b) => a + '_' + b),
     ),
   ]
-  const [sky, ...textures] = await Promise.all([
+  const [portrait, sky, ...textures] = await Promise.all([
+    new T.FileLoader().setResponseType('arraybuffer').loadAsync('./portrait.bin'),
     new HDRLoader().loadAsync('./qwantani_sunset_puresky_hdri.hdr'),
     ...names.map((n) => tex.loadAsync('./' + n + '.webp')),
     tex.loadAsync('./safe.webp'),
@@ -67,7 +71,7 @@ export async function createWorld(canvas) {
   scene.backgroundRotation.y = scene.environmentRotation.y = 2.295
   scene.backgroundIntensity = 0.3
   scene.environmentIntensity = 0.23
-  scene.fog = new T.FogExp2(0xe6a870, 0.00365)
+  scene.fog = new T.FogExp2(0xe7aa77, 0.00348)
   scene.add(new T.HemisphereLight(0xffecd6, 0x9a8076, 0.51))
   const sun = new T.DirectionalLight(0xffbf79, 4.2)
   sun.position.set(-17, 29, -86)
@@ -373,7 +377,7 @@ export async function createWorld(canvas) {
 
   // Iron lattice landmark at the far end of the boulevard.
   function tower() {
-    const center = -288
+    const center = -319
     const rows = [
       [0, 30, 8],
       [13, 24, 7],
@@ -529,12 +533,41 @@ export async function createWorld(canvas) {
     }
   }
   box(-8.39, 1.026, 12.8, 0.28, 0.02, 0.21, 0xffedbb, stone, 0.3)
+  furnish({
+    box,
+    beam,
+    add,
+    plane,
+    pole,
+    iron,
+    stone,
+    shadow,
+    aureole,
+    glow,
+    wind,
+    rand,
+    picture,
+    streetFurniture,
+  })
   batch()
   for (let i = -12; i <= 12; i++) {
     const h = 8 + rand() * 11
     box(i * 12, h / 2, -185, 12, h, 11, 0x75604c)
     add(plane, facade, i * 12, h / 2, -179.42, 12, h, 1, 0xb5a799)
     box(i * 12, h + 0.4, -185, 9, 1.5, 9, ink)
+  }
+  // Distant roofs close off the cross streets during a full camera orbit.
+  for (let angle of [Math.PI / 2, -Math.PI / 2, Math.PI]) {
+    const sx = Math.sin(angle),
+      sz = Math.cos(angle)
+    for (let j = -13; j <= 13; j++) {
+      const h = 13 + rand() * 17
+      const x = sz * j * 11 - sx * 148,
+        z = -sx * j * 11 - sz * 148
+      add(plane, facade, x, h * 0.5, z, 11, h, 1, 0xc9b49f, angle)
+      box(x - 4 * sx, h + 0.4, z - 4 * sz, 10.5, 2, 7, ink, stone, angle)
+      box(x - 4 * sx, h + 1.4, z - 4 * sz, 1.35, 2.8, 2, 0x8e7360, stone, angle)
+    }
   }
   const disk = new T.Sprite(
     new T.SpriteMaterial({
@@ -548,7 +581,7 @@ export async function createWorld(canvas) {
     }),
   )
   disk.position.set(-17, 24, -211)
-  disk.scale.set(72, 72, 1)
+  disk.scale.set(107, 98, 1)
   scene.add(disk)
   const sunCore = disk.clone()
   sunCore.material = disk.material.clone()
@@ -556,6 +589,14 @@ export async function createWorld(canvas) {
   sunCore.scale.set(13, 13, 1)
   scene.add(sunCore)
   batch()
+  const hero = createThief(portrait)
+  scene.add(hero.root)
+  const wander = pedestrians(scene, portrait, shadow)
+  const cast = walkingShadow(scene, renderer, hero.root)
+  const contact = new T.Mesh(plane, shadow)
+  contact.rotation.x = -PI / 2
+  contact.scale.set(1.31, 1.03, 1)
+  scene.add(contact)
   const car = grandTourer()
   scene.add(car.root)
   const shade = new T.Mesh(plane, shadow)
@@ -653,6 +694,10 @@ export async function createWorld(canvas) {
   }
   function tick(t, dt, state) {
     wind.value = t
+    wander(dt, state.stage === 3 ? state.auto : hero.root.position)
+    contact.visible = hero.root.visible
+    contact.position.copy(hero.root.position)
+    contact.position.y += 0.018
     for (let room of vaults)
       if (room.bars.visible && state.stage >= 2) {
         room.door.rotation.y = room.a - 1.92 * (1 - Math.pow(Math.max(0, 1 - state.opened * 1.35), 3))
@@ -725,7 +770,8 @@ export async function createWorld(canvas) {
       road.visible = true
       renderer.setRenderTarget(null)
     }
+    cast()
     renderer.render(scene, camera)
   }
-  return { camera, render, setup, tick, props, traffic, streetFurniture, resize, renderer }
+  return { camera, render, setup, tick, props, traffic, streetFurniture, resize, renderer, hero }
 }

@@ -279,7 +279,6 @@ small {
 }
 #marker,
 #action,
-#reticle,
 #controls,
 #message {
   position: absolute;
@@ -311,19 +310,16 @@ small {
   font: 13px var(--mono);
   padding: 2px 6px;
 }
-#reticle {
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  background: #fff;
-  border-radius: 50%;
-  box-shadow: 0 0 4px #000;
-}
 #action {
-  bottom: 17%;
+  bottom: 12%;
   font-size: 15px;
   height: 46px;
   white-space: nowrap;
+}
+@media (max-width: 940px) {
+  #controls {
+    display: none;
+  }
 }
 #controls {
   bottom: 10px;

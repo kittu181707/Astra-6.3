@@ -48,7 +48,18 @@ export function grade(code, guess) {
 export function score(remaining, hits, errors) {
   return Math.max(0, 50000 + Math.floor(remaining) * 100 - hits * 1500 - errors * 2000)
 }
-export function resolve(p, driving) {
+export function resolve(p, driving, previous) {
+  // Stay in the open doorway when moving along an interior wall.
+  if (
+    previous &&
+    !driving &&
+    Math.abs(previous.x) > 9.62 &&
+    Math.abs(previous.x) < 14 &&
+    Math.abs(p.x) > 9.62
+  ) {
+    const room = shops.find((s) => s.x * previous.x > 0 && Math.abs(previous.z - s.z) <= 2.381)
+    if (room) p.z = room.z + Math.max(-2.37, Math.min(2.37, p.z - room.z))
+  }
   const limit = driving ? 8.95 : 9.62
   const cx = Math.round(p.x / 64) * 64,
     cz = Math.round(p.z / 64) * 64

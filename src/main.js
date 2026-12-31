@@ -1,5 +1,6 @@
 import './style.css'
 import * as T from 'three'
+import camera from 'lucide-static/icons/video.svg?raw'
 import arrow from 'lucide-static/icons/arrow-right.svg?raw'
 import book from 'lucide-static/icons/book-open.svg?raw'
 import cup from 'lucide-static/icons/trophy.svg?raw'
@@ -10,13 +11,22 @@ import mute from 'lucide-static/icons/volume-x.svg?raw'
 import diamond from 'lucide-static/icons/diamond.svg?raw'
 import cross from 'lucide-static/icons/x.svg?raw'
 import { contract, grade, score, cafe, coupe, distance, resolve } from './rules.js'
+import { createFollow, ground } from './follow.js'
 import { createWorld } from './world.js'
 import { unlock, toggle, sound, motor } from './audio.js'
 const $ = (id) => document.getElementById(id)
-const icons = { arrow, book, cup, pause: pauseIcon, full, volume, diamond }
+const icons = { camera, arrow, book, cup, pause: pauseIcon, full, volume, diamond }
 document
   .querySelectorAll('[data-i]')
   .forEach((el) => el.replaceWith(document.createRange().createContextualFragment(icons[el.dataset.i])))
+const follow = createFollow()
+$('view').addEventListener(
+  'wheel',
+  (e) => {
+    if (mode === 'play' && s.stage < 3) follow.adjust(e.deltaY)
+  },
+  { passive: true },
+)
 const cash = (n) => '€' + n.toLocaleString('en-US')
 function read(k, def) {
   try {
@@ -47,7 +57,6 @@ let mode = 'home',
   guess = [],
   last = [],
   notification = 0,
-  step = 0,
   cooldown = 0,
   joyX = 0,
   joyY = 0
@@ -77,8 +86,13 @@ function stage(n) {
   $('controls').innerHTML =
     n === 3
       ? '<kbd>W S</kbd> Gas / reverse <kbd>A D</kbd> Steer <kbd>Space</kbd> Brake'
-      : '<kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Mouse</kbd> Look <kbd>E</kbd> Interact'
-  $('reticle').hidden = n === 3
+      : '<kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Mouse</kbd> Orbit <kbd>V</kbd> View <kbd>E</kbd> Interact'
+  $('camera').hidden = n === 3
+  if (n === 3) {
+    world.hero.root.visible = false
+    world.camera.fov = 65
+    world.camera.updateProjectionMatrix()
+  }
   $('sprint').innerText = n === 3 ? 'BRAKE' : 'RUN'
   if (n === 3)
     notice(
@@ -131,7 +145,7 @@ function home() {
   motor(0, false)
   resetKeys()
   $('home').hidden = false
-  $('hud').hidden = $('pause').hidden = $('shade').hidden = true
+  $('camera').hidden = $('hud').hidden = $('pause').hidden = $('shade').hidden = true
   document.body.className = ''
   $('best').innerText = best ? cash(best) : '—'
 }
@@ -157,8 +171,8 @@ function pause() {
 }
 function instructions() {
   return touch
-    ? 'Use the stick to move and drag the street to look around. Tap the gold prompt to interact. Push forward to drive and pull back to reverse.'
-    : 'Use <strong>WASD</strong> to move, <strong>Shift</strong> to run and <strong>mouse</strong> or arrow keys to look. Press <strong>E</strong> nearby to interact. Drive with <strong>WASD</strong>, brake with <strong>Space</strong>. Press <strong>Esc</strong> to pause.'
+    ? 'Use the stick to move and drag the street to orbit the camera. Tap the camera to change distance or the gold prompt to interact. Push forward to drive and pull back to reverse.'
+    : 'Use <strong>WASD</strong> to move, <strong>Shift</strong> to run and <strong>mouse</strong> or arrow keys to orbit the camera. Scroll to zoom or press <strong>V</strong> to cycle views. Press <strong>E</strong> nearby to interact. Drive with <strong>WASD</strong>, brake with <strong>Space</strong>. Press <strong>Esc</strong> to pause.'
 }
 $('help').onclick = () =>
   modal(
@@ -182,6 +196,10 @@ $('full').onclick = () => {
   if (document.fullscreenElement) document.exitFullscreen()
   else document.documentElement.requestFullscreen().catch(() => {})
 }
+function changeView() {
+  if (mode === 'play' && s.stage !== 3) notice(follow.cycle())
+}
+$('camera').onclick = changeView
 $('pause').onclick = pause
 $('start').onclick = start
 $('action').onclick = interact
@@ -210,13 +228,15 @@ async function start() {
   document.body.className = 'play'
   $('action').hidden = true
   $('speed').textContent = $('message').textContent = ''
-  p = { x: 0, z: 24, yaw: -0.12, pitch: -0.04 }
+  p = { x: 0, z: 24, yaw: -0.12, pitch: -0.115 }
+  follow.reset()
+  world.hero.reset(p.yaw)
   Object.assign(s, { speed: 0, steer: 0, auto: { ...coupe }, brake: false })
   job = contract(previous)
   world.setup(job)
   stage(0)
   remaining = 240
-  errors = hits = step = notification = cooldown = 0
+  errors = hits = notification = cooldown = 0
   guess = []
   last = []
   resetKeys()
@@ -370,7 +390,7 @@ $('view').onpointerup = $('view').onpointercancel = () => (drag = null)
 function look(dx, dy) {
   if (mode !== 'play' || s.stage === 3) return
   p.yaw += dx
-  p.pitch = T.MathUtils.clamp(p.pitch - dy, -1.15, 1.08)
+  p.pitch = T.MathUtils.clamp(p.pitch - dy, -1.08, 0.29)
 }
 document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement) look(e.movementX * 0.0024, e.movementY * 0.0024)
@@ -412,6 +432,7 @@ window.onkeydown = (e) => {
   if (e.code === 'Space') e.preventDefault()
   keys[e.code] = true
   if (e.code === 'KeyE') interact()
+  if (e.code === 'KeyV') changeView()
 }
 window.onkeyup = (e) => (keys[e.code] = false)
 const stick = $('stick')
@@ -460,13 +481,13 @@ function update(dt) {
   cooldown -= dt
   if (!driving) {
     look(down('ArrowRight', 'ArrowLeft') * dt * 2, down('ArrowDown', 'ArrowUp') * dt * 1.5)
-    const speed = keys.ShiftLeft || keys.ShiftRight ? 7.8 : 4.3
+    const speed = keys.ShiftLeft || keys.ShiftRight ? 7.1 : 3.55
     const m = (speed * dt) / Math.max(1, Math.hypot(horizontal, vertical))
     const x = p.x,
       z = p.z
     p.x += m * (Math.sin(p.yaw) * vertical + Math.cos(p.yaw) * horizontal)
     p.z += m * (-Math.cos(p.yaw) * vertical + Math.sin(p.yaw) * horizontal)
-    resolve(p, false)
+    resolve(p, false, { x, z })
     for (const b of world.streetFurniture) {
       let d = distance(p, b)
       if (d > 0 && d < 0.39) {
@@ -478,16 +499,20 @@ function update(dt) {
       if (Math.abs(x - s.auto.x) >= 1.14) p.x = x
       else p.z = z
     }
-    const was = step
-    step += Math.hypot(p.x - x, p.z - z) * 2.95
-    if (Math.floor(was / Math.PI) !== Math.floor(step / Math.PI)) sound(330, 0.19, 0.25, true)
-    cam.position.set(
-      p.x,
-      1.69 + Math.sin(step * 2) * 0.024 + (Math.min(Math.abs(p.x), Math.abs(p.z)) > 6 ? 0.13 : 0),
-      p.z,
-    )
-    cam.rotation.set(p.pitch, -p.yaw, 0, 'YXZ')
+    // The table and chairs form one solid terrace beside the café.
+    if (p.x < -7.66 && p.x > -9.16 && p.z > 11.76 && p.z < 19.22) {
+      if (x >= -7.66 || x <= -9.16) p.x = x
+      else p.z = z
+    }
+    const dx = p.x - x,
+      dz = p.z - z
+    follow.update(cam, p, dt, dt ? Math.hypot(dx, dz) / dt : 0, world.streetFurniture, s.auto)
+    const hero = world.hero
+    if (hero.move(dt, p, dx, dz, ground(p.x, p.z), s.stage === 2)) sound(390, 0.2, 0.25, true)
+    hero.root.visible = true
+
     if (s.stage === 2 && s.opened < 1.7) {
+      hero.root.visible = false
       const focus = new T.Vector3(Math.sign(job.target.x) * 11.27, 1.66, job.target.z)
       const a = T.MathUtils.smoothstep(s.opened, 1.2, 1.7)
       cam.position.lerp(focus, 1 - a)
