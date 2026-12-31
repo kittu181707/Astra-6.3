@@ -1,0 +1,49 @@
+# Last Checkout
+
+[Play the night shift](https://kittu181707.github.io/Astra-6.3/last-checkout/)
+
+Bell’s Market is closed. Three shopping lists keep printing at the last open till. Every item you take shuts off the lights in its department. The Clerk can only catch you in the dark.
+
+Collect each list and cross the green line at the checkout. After the third list you can bank the score or bet it on a run for the golden pineapple with the whole store blacked out.
+
+Each UTC day has a new six-digit order. A shared order and night give everyone the same lists in the same store. You can retry immediately, pick a random order, or move on to a harder night. Times and best scores are kept in your browser.
+
+## Controls
+
+| Action | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Drive and reverse | W / S or up / down | RT / LT |
+| Steer | A / D or left / right | Left stick |
+| Look | Mouse | Right stick |
+| Grab | E, Space or left click | A |
+| Drift, release to boost | Shift or right click | B |
+| Flash the Clerk | F | X |
+| Pause | P or Escape | Start |
+| Restart | R | Y |
+| Mute | M | Sound button |
+
+Touch controls appear on smaller screens. Use headphones for directional cues. Settings include a separate Clerk volume control, an intercom switch, softer sudden effects and reduced motion.
+
+## Build
+
+Use Node.js 22.18 or newer, npm, Git, tar, the Blood 0.0.23 compiler, Clang and wasm-ld 23.1.7. The production host needs HTTPS or localhost with WebGPU and WebAssembly. No server-side game process is required.
+
+1. Install Clang and wasm-ld on PATH. Alternatively put them in the **llvm/bin** directory of the toolchain below.
+2. Run `npm ci`. The only development dependency is Sharp, for asset preparation and validation.
+3. Run `npm run setup` to fetch the pinned engine and Blood compiler and standard library. The default toolchain directory is `../lc-tools`. Set `CHECKOUT_TOOLS` to choose another location. The optional `BLOOD` environment variable can point at an existing compiler.
+4. Run `npm run build` and `npm run verify`. Run `npm run preview` and open the printed localhost address in a WebGPU browser.
+
+The checked-in scene, textures, fonts and audio are release inputs. Rebuilding the authored meshes is optional. Run `npm run art` after editing the station shell, fixtures, trolley or apparition. For browser-only edits after a full build, `npm run host` refreshes the browser files. The release directory is `dist/`.
+
+## Project map
+
+- `game/sim.blood` owns the order generator, timer, trolley dynamics, grabs, power, pursuit and payout.
+- `game/main.blood`, `mesh.blood` and `look.blood` assemble and animate the scene. `bridge/ports.blood` exposes the WebAssembly entry points.
+- `shaders/` contains the WGSL for the materials, headlamps, fog, floor and grading. Reflections and bloom are disabled on Performance.
+- `public/soundscape.js` provides stereo positioning, occlusion by fixtures, motor and wheel pitch, room reflections, cue priority and dynamics.
+- `public/store.json` defines departments, fixtures, goods and loose items. `tools/layout.mjs` bakes the pursuit graph. `tools/scenery.mjs` writes the compressed mesh batches and lighting texture.
+- `tools/shopper.py` and `tools/atlas.mjs` are optional source-art utilities. They require the original CC0 assets and artwork, which are separate from the prepared game data. The rider mesh in `art/` and all published textures are already prepared.
+- `npm run art-preview` makes a separate offscreen still-life renderer in `.engine/gallery`. It shares meshes and shaders and excludes the game simulation and controls. `npm run probe` builds a small shader diagnostic. Neither tool ships in the game.
+- `npm run verify` checks the distribution without starting the game. `npm run verify:http` also checks every file against a temporary local server. Pass a base URL ending in a slash to `node tools/verify.mjs` to compare hosted files with the local release.
+
+[Asset credits](public/credits.txt) · [ThreeBlood](https://github.com/ThreeNativeHQ/threeblood/tree/521727c5d89a6713236122b284017fab78d02db3) · [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.23)

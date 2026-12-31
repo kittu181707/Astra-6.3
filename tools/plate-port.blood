@@ -1,0 +1,18 @@
+namespace web
+@export("plate")
+pub fn plate(app: u64, role: u32, n:u32, elems:u32, copies:u32, data: [f32], transform:[f32]) {
+    provide { std.Unsafe } {
+        std.web.Ref.from_id<checkout.App>(app).edit { a =>
+            checkout.plate(mut a,role.to_u64(),n.to_u64(),elems.to_u64(),copies.to_u64(),data,transform)
+        }
+    }
+}
+
+@export("compose")
+pub fn compose(app: u64, x:f64, y:f64, z:f64, pitch:f64, yaw:f64, lens:f64) {
+    provide { std.Unsafe } {
+        std.web.Ref.from_id<checkout.App>(app).edit { a =>
+            checkout.compose(mut a,x,y,z,pitch,yaw,lens)
+        }
+    }
+}

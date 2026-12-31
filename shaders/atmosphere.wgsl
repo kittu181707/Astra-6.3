@@ -1,0 +1,32 @@
+fn lcAtmosphere(p: vec3f, eye: vec3f, lamp: vec4f, time: vec4f, clerk: vec4f) -> vec4f {
+    let on = lcPower(p,time);
+    let phase = floor((p.z+3.5)/6.82)+floor((p.x+4.4)/8.9)*5.;
+    let dip = step(0.974,sin(time.x*1.16+phase*3.1))*step(-0.35,cos(time.x*28. + phase));
+    let pulse = 0.965 + 0.035*sin(time.x*8.+phase) - .52*dip;
+    let power = on*mix(1.,pulse,time.w);
+    let glow = lcBeam(p,lamp);
+    let reach = distance(p,eye);
+    let ray = (p-eye)/max(reach,0.001);
+    let jitter = lcHash(floor(p.xz*38.0)+p.y*.81);
+    var shaft = 0.0;
+    var scatter = 0.0;
+    let end = min(15.,reach);
+    let stepSize = end/6.;
+    let h = vec2f(sin(lamp.z),-cos(lamp.z));
+    let center = vec3f(clerk.x,1.53,clerk.y);
+    let depth = dot(center-eye,ray);
+    let d = (eye+ray*max(0.,depth)-center)*vec3f(.67,.486,.67);
+    let backlight = exp(-dot(d,d))*smoothstep(depth-.9,depth+3.4,reach)*smoothstep(.2,4.,depth);
+    for(var i=0;i<6;i++){
+        let q = eye+ray*((f32(i)+.17+.66*jitter)*stepSize);
+        let r = q.xz-lamp.xy;
+        let along = dot(h,r)-.645;
+        let radii = vec2f(abs(dot(vec2f(-h.y,h.x),r))-.245,q.y-.88+.086*along);
+        let cone = dot(radii,radii)/(0.026+.065*along*along);
+        scatter += exp(-cone*2.1)*smoothstep(-.02,.26,along)/(1.+along*along*.29);
+        shaft += lcWindow(q)*smoothstep(.0,3.1,q.y)*(1.-smoothstep(-5.,5.,q.x));
+    }
+    let shafts = shaft*(.0028+.0022*power)*stepSize+.55*backlight;
+    let spill = scatter*.104*stepSize*(1.+lamp.w);
+    return vec4f(power,glow,shafts,spill);
+}

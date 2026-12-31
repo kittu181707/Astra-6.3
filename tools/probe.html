@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><title>ThreeBlood material validation</title><canvas height="128" width="192" hidden></canvas>
+<script type="module">
+import {featureBits,open} from './app.js'
+import {adapterRecord} from './adapter.js'
+import {executor} from './exec.js'
+import {assets} from './assets/index.js'
+const adapter = await navigator.gpu.requestAdapter()
+console.log('Adapter',adapter.info.vendor,adapter.info.architecture)
+const device = await adapter.requestDevice()
+device.lost.then(i => console.log('lost',i.reason,i.message))
+const show=message=>console.error(String(message))
+device.onuncapturederror=e=>show(e.error.message)
+const app=await open(192,128,0,0,featureBits(device))
+app.push(30,adapterRecord(adapter,device))
+const loader=assets(app.push,app.memory,device)
+const exec=executor(device,document.querySelector("canvas"),app.memory,app.push,show,undefined,loader.request)
+try{
+  // Validate the actual generated pipelines, including the instanced variant.
+  for(let i=0;i<9;i++){
+    console.log('validation',i)
+    if(i===6)app.resize(160,120)
+    await exec.execute(app.frame(i*24))
+    await device.queue.onSubmittedWorkDone()
+    await new Promise(resolve=>setTimeout(resolve,100))
+  }
+  console.log('MATERIALS READY')
+} catch(e){console.error(e.toString(),e.cause?.stack||e.stack)}
+</script></html>

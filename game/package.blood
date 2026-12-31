@@ -1,0 +1,7 @@
+Package {
+    name: "checkout"
+    src: "."
+    entry: "checkout.root"
+    deps: [Dep { name: "threeblood", caps: [] }]
+    caps: []
+}

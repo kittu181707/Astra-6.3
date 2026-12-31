@@ -1,0 +1,111 @@
+namespace checkout
+
+priv struct Finish {
+    paint: three.Material, fabric: three.Material, stone: three.Material, dry: three.Material, motes: three.Material
+    beam: tsl.Node, clock: tsl.Node, ghost: tsl.Node
+}
+
+priv fn sheet(path: str, tiled: bool) -> three.Texture {
+    let tex = three.TextureLoader.new().load(path)
+    tex.setFlipY(false)
+    if tiled {
+        tex.setWrapS(three.RepeatWrapping)
+        tex.setWrapT(three.RepeatWrapping)
+    }
+    tex.setAnisotropy(4)
+    tex
+}
+
+priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
+    let beam = tsl.uniform(three.Vector4.new(0.0,21.65,0.0,0.0))
+    let clock = tsl.uniform(three.Vector4.new(0.0,0.0,0.0,0.0))
+    let ghost = tsl.uniform(three.Vector4.new(-9.0,-6.0,0.0,0.0))
+    let atlas = sheet("stock.webp",false)
+    let micro = sheet("grain.webp",true)
+    let mask = sheet("bounce.png",false)
+    let paving = sheet("terrazzo.webp",true)
+    let p = tsl.positionWorld
+    let v = tsl.cameraPosition
+    let ink = tsl.attribute("ink","vec4")
+    let dust = tsl.wgslFn(grainUVSource()).call(p)
+    let grit = tsl.texture(micro,dust)
+    let lightUV = tsl.wgslFn(lightUVSource()).call(p)
+    let shadow = tsl.texture(mask,lightUV)
+    let trim = tsl.texture(atlas,tsl.uv())
+    let common = tsl.wgsl(commonSource())
+    let fx = tsl.wgslFn(atmosphereSource(),[common]).call(p,v,beam,clock,ghost)
+    let paint = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
+    let coat = tsl.wgslFn(coatSource(),[common]).callNamed([
+        ("p",p),
+        ("geom",tsl.normalWorld),
+        ("eye",v),
+        ("ink",ink),
+        ("art",trim),
+        ("grit",grit),
+        ("shadow",shadow),
+        ("fx",fx),
+        ("lamp",beam),
+        ("clerk",ghost)
+    ])
+    paint.setColorNode(.Some(coat))
+    // Position overrides in ThreeBlood run after the instance transform.
+    // Restrict the local-space deformation to the rider and apparition.
+    let fabric = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
+    fabric.setColorNode(.Some(coat))
+    fabric.setPositionNode(.Some(tsl.wgslFn(swaySource()).call(tsl.positionGeometry,ink,clock)))
+
+    let stone = three.MeshBasicNodeMaterial.new()
+    let floorUV = p.xz().mul(0.146f64)
+    let fp = tsl.texture(paving,floorUV)
+    let bump = tsl.texture(micro,p.xz().mul(0.322f64))
+    let contact = tsl.texture(mask,tsl.wgslFn(floorUVSource()).call(p))
+    let reflection = tsl.vec3(0.05f64,tsl.float(0.07f64),tsl.float(0.1f64))
+    if reflected {
+        let mirror = tsl.reflector(.{ resolutionScale: 0.48, bounces: false })
+        mirror.target().rotateX(-std.f64.PI/2.0)
+        scene.add(mirror.target())
+        let ripples = tsl.wgslFn(ripplesSource()).call(bump,fp,p,v)
+        mirror.setUvNode(mirror.uvNode().add(ripples))
+        reflection = mirror.rgb()
+    }
+    let film = tsl.wgslFn(polishSource(),[common]).callNamed([
+        ("p",p),
+        ("eye",v),
+        ("tile",fp),
+        ("micro",bump),
+        ("mask",contact),
+        ("fx",fx),
+        ("mirror",reflection),
+        ("lamp",beam),
+        ("clerk",ghost)
+    ])
+    stone.setColorNode(.Some(film))
+
+    let dry = three.MeshBasicNodeMaterial.new()
+    dry.setColorNode(.Some(tsl.wgslFn(polishSource(),[common]).callNamed([
+        ("p",p),
+        ("eye",v),
+        ("tile",fp),
+        ("micro",bump),
+        ("mask",contact),
+        ("fx",fx),
+        ("mirror",tsl.vec3(0.006f64,tsl.float(0.014f64),tsl.float(0.018f64))),
+        ("lamp",beam),
+        ("clerk",ghost)
+    ])))
+    let motes = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
+    motes.setTransparent(true)
+    motes.setDepthWrite(false)
+    motes.setBlending(three.AdditiveBlending)
+    motes.setPositionNode(.Some(tsl.wgslFn(floatersSource()).call(tsl.positionGeometry,ink,clock)))
+    let wisps = tsl.texture(micro,tsl.wgslFn(eddySource()).call(p,clock))
+    motes.setColorNode(.Some(tsl.wgslFn(haloSource(),[common]).call(p,v,ink,tsl.uv(),beam,clock,wisps,ghost)))
+    Finish { paint, fabric, stone, dry, motes, beam, clock, ghost }
+}
+
+priv fn post(renderer: three.WebGPURenderer, scene: three.Object3D, camera: three.Object3D, clock: tsl.Node) -> three.RenderPipeline {
+    let frame = tsl.pass(scene,camera).getTextureNode("output")
+    let glow = tsl.bloom(frame,tsl.float(0.30f64),tsl.float(0.59f64),tsl.float(0.68f64))
+    let color = tsl.wgslFn(gradeSource()).call(frame,glow.getTextureNode(),tsl.screenUV(),clock)
+    three.RenderPipeline.new(renderer,color)
+}

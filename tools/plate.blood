@@ -1,0 +1,46 @@
+// Still-life stage. No simulation, clock advancement, HUD, player inputs or save state.
+namespace checkout
+pub fn root() {}
+pub struct App {
+    scene: three.Object3D, camera: three.Object3D, renderer: three.WebGPURenderer,
+    pipeline: three.RenderPipeline, look: Finish
+}
+pub fn start(width: f64, height: f64) -> App {
+    let renderer = three.WebGPURenderer.new()
+    renderer.setSize(width,height)
+    renderer.setClearColor(0x111e2du32,1.0)
+    renderer.toneMapping = three.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.03
+    let scene = three.Scene.new()
+    let camera = three.PerspectiveCamera.new(58.0,width/height,0.075,132.0)
+    let look = finishes(scene,true)
+    look.clock.setValue(three.Vector4.new(1.2,0.0,0.0,1.0))
+    look.beam.setValue(three.Vector4.new(-0.5,21.65,0.29,0.0))
+    look.ghost.setValue(three.Vector4.new(5.55,16.12,0.0,1.0))
+    camera.position().set(-0.604,1.92,26.054)
+    camera.rotation().set(-0.09157,-0.29,0.0,"YXZ")
+    let pipeline = post(renderer,scene,camera,look.clock)
+    App {scene,camera,renderer,pipeline,look}
+}
+pub fn plate(mut a: App, role: u64, n: u64, elems: u64, instances: u64, data: [f32], transform: [f32]) {
+    let material = if role == 1 { a.look.stone } else if role == 2 || role == 15 { a.look.motes } else if role == 4 || (role >= 7 && role <= 9) { a.look.fabric } else { a.look.paint }
+    let m = model(data,n,elems,instances,material)
+    m.position().set(transform[0].to_f64(),transform[1].to_f64(),transform[2].to_f64())
+    m.rotation().set(transform[3].to_f64(),transform[4].to_f64(),transform[5].to_f64(),"YXZ")
+    let k = transform[6].to_f64()
+    m.scale().set(k,k,k)
+    let _ = a.scene.add(m)
+}
+pub fn animate(mut app: App, time: f64) {
+    app.pipeline.render(mut app.renderer)
+}
+pub fn resize(mut app: App, width: f64, height: f64) {
+    app.renderer.setSize(width,height)
+}
+
+pub fn compose(mut a: App, x:f64, y:f64, z:f64, pitch:f64, yaw:f64, lens:f64) {
+    a.camera.position().set(x,y,z)
+    a.camera.rotation().set(pitch,yaw,0.0,"YXZ")
+    a.camera.setFov(lens)
+    let _ = a.camera.updateProjectionMatrix()
+}

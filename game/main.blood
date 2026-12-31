@@ -1,0 +1,151 @@
+namespace checkout
+
+pub fn root() {}
+priv struct Part { node: three.Object3D, role: u64, id: u64 }
+
+pub struct App {
+    scene: three.Object3D, camera: three.Object3D, renderer: three.WebGPURenderer
+    look: Finish, pipeline: three.RenderPipeline, cart: three.Object3D, clerk: three.Object3D
+    parts: Vec<Part>, run: Shift, aspect: f64, quality: u32, motion: f64
+}
+pub fn start(width: f64, height: f64) -> App {
+    let renderer = three.WebGPURenderer.new()
+    renderer.setSize(width,height)
+    renderer.setClearColor(0x111e2du32,1.0)
+    renderer.toneMapping = three.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.03
+    let scene = three.Scene.new()
+    let aspect = width/height
+    let camera = three.PerspectiveCamera.new(56.0,aspect,0.075,132.0)
+    let cart = three.Group.new()
+    let clerk = three.Group.new()
+    scene.add(cart)
+    scene.add(clerk)
+    let look = finishes(scene,true)
+    let pipeline = post(renderer,scene,camera,look.clock)
+    App { scene,camera,renderer,look,pipeline,cart,clerk,parts: [],run: shift(1,1),aspect,quality: 1,motion: 1.0 }
+}
+pub fn load(mut a: App, role: u64, id: u64, n: u64, elems: u64, instances: u64, data: [f32]) {
+    let material = if role == 1 { a.look.stone } else if role == 2 || role == 15 { a.look.motes } else if role == 4 || (role >= 7 && role <= 9) { a.look.fabric } else { a.look.paint }
+    let obj = model(data,n,elems,instances,material)
+    if role >= 3 && role <= 6 {
+        a.cart.add(obj)
+    } else if (role >= 7 && role <= 9) || role == 15 {
+        a.clerk.add(obj)
+    } else { a.scene.add(obj) }
+    if role == 1 || (role >= 4 && role < 15 && role != 7) { a.parts.push(Part { node: obj,role,id }) }
+}
+pub fn begin(mut a: App, code: u64, night: u64, quality: u32) {
+    a.run = shift(code,night)
+    a.quality = quality%4
+    for part in a.parts {
+        if part.role==1 { part.node.setMaterial(if a.quality==0 { a.look.dry } else { a.look.stone }) }
+    }
+    a.motion = if quality >= 4 { 0.0 } else { 1.0 }
+}
+pub fn input(mut a: App, dt: f64, pedal: f64, turn: f64, brake: bool, take: bool, flash: bool, pan: f64, pitch: f64, command: u64, mut hud: [f32]) {
+    advance(mut a.run,dt,pedal,turn,brake,take,flash,pan,pitch,command)
+    report(a.run,mut hud)
+}
+
+priv fn aim(cam: three.Object3D, s: Shift, aspect: f64, motion: f64) {
+    let forward = s.cam.sin()
+    let north = s.cam.cos()
+    let tight = (1.0-s.arm/3.55).max(0.0)
+    let offset = 1.16*(aspect/1.45).min(1.0)*(1.0-tight)
+    let bob = (s.impact*0.23*(s.elapsed*93.0).sin()+s.speed*0.00072*(s.roll*0.31).sin())*motion
+    let y = 1.92 + s.lift + tight*tight*2.15 + bob
+    cam.position().set(s.px-forward*s.arm+north*offset,y,s.pz+north*s.arm+forward*offset)
+    cam.lookAt(s.px+forward*3.7+north*offset,1.19-0.54*s.lift,s.pz-north*3.7+forward*offset)
+    let lens = 58.0 + (1.36-aspect).max(0.0)*24.0 + (s.speed*0.28+5.5*s.dash)*motion + 14.0*tight
+    if (cam.fov()-lens).abs()>0.12 { cam.setFov(lens); cam.updateProjectionMatrix() }
+}
+
+priv fn dress(part: Part, s: Shift, t: f64, lean: f64, hop: f64) {
+    let obj = part.node
+    let id = part.id
+    let side = if id%2 == 0 { -1.0 } else { 1.0 }
+    if part.role == 4 {
+        // The shoulders roll toward the inside of a turn. The hands stay close to the grip.
+        obj.position().set(-lean*0.047,hop,0.0)
+        obj.rotation().set(-hop*0.15,0.018*lean,-0.060*lean,"ZXY")
+    } else if part.role == 5 {
+        obj.position().set(lean*0.142,hop*1.1,0.0)
+        obj.rotation().set(-0.025*s.speed*(t*4.9).sin(),0.08*lean,0.02*lean,"YXZ")
+    } else if part.role == 6 {
+        let front = if id < 2 { 1.0 } else { 0.0 }
+        obj.position().set(side*0.292,0.091,0.506-0.959*front)
+        obj.rotation().set(-s.roll,-s.steer*0.45*front,0.0,"YXZ")
+    } else if part.role == 8 || part.role == 9 {
+        let arm = if part.role == 8 { -1.0 } else { 1.0 }
+        obj.position().set(arm*0.403,2.42+arm*0.056,-0.046)
+        let reach = (1.0-(sq(s.mx-s.px,s.mz-s.pz).sqrt()-1.0)/5.0).min(1.0).max(0.0)
+        obj.rotation().set(-reach*(0.57+arm*0.48)+arm*0.14*(s.stalk*2.35+t*0.42).sin(),-arm*reach*0.12,arm*(0.087+0.059*(t*1.37).sin()),"YXZ")
+    } else if part.role == 10 || part.role == 11 {
+        let p = s.loc[id]
+        let tag = part.role == 11
+        let chosen = wanted(s,id)
+        let carried = chosen && s.bag[id] && !tag
+        let enabled = (id<18 || s.slip==3) && ((!s.bag[id] && (!tag || chosen)) || carried)
+        if obj.visible() != enabled { obj.setVisible(enabled) }
+        if !enabled { return }
+        if carried {
+            let slot: u64 = 0
+            for j: u64 in 0..listSize(s.slip) {
+                if s.goals[firstItem(s.slip)+j] == id { slot = j }
+            }
+            let dx = (slot%2).to_f64()*0.31-0.155
+            let dz = (slot/2).to_f64()*0.38-0.27
+            obj.position().set(s.px+s.yaw.cos()*dx-dz*s.yaw.sin(),0.72+hop,s.pz+s.yaw.sin()*dx+dz*s.yaw.cos())
+            obj.rotation().set(0.12,-s.yaw+0.11*side,-0.17*side,"YXZ")
+            obj.scale().set(0.53,0.53,0.53)
+        } else {
+            let bounce = if chosen { (t*2.85 + id.to_f64()).sin()*0.085 } else { 0.0 }
+            let scale = if chosen { 1.18 } else { 0.83 }
+            obj.position().set(p.x,1.28+bounce,p.z)
+            obj.rotation().set(0.0,if tag { t*1.26 } else { t*0.74+id.to_f64() },0.0,"YXZ")
+            obj.scale().set(scale,scale,scale)
+        }
+    } else if part.role == 12 {
+        let loose = s.loose[id]
+        obj.position().set(loose.x,loose.y+0.105,loose.z)
+        obj.rotation().set(loose.spin,id.to_f64()*4.11,0.16*loose.spin,"ZXY")
+    } else if part.role == 13 {
+        let visible = s.closest == LANE
+        if obj.visible() != visible { obj.setVisible(visible) }
+        obj.position().set(0.0,2.02+0.16*(t*3.0).sin(),23.75)
+    } else if part.role == 14 {
+        let sweep = (s.timer/60.0)*6.283185307
+        obj.position().set(4.04,5.67,12.015)
+        obj.rotation().set(0.0,0.0,if id == 0 { sweep } else { sweep/60.0 },"XYZ")
+    }
+    return
+}
+pub fn animate(mut app: App, time: f64) {
+    let s = app.run
+    let t = s.elapsed + (if s.phase == READY { 3.1-s.timer } else { 3.1 })
+    let shade: u64 = 0
+    let bit: u64 = 1
+    for i: u64 in 0..9 {
+        if s.off[i] || s.slip == 3 { shade = shade+bit }
+        bit = bit*2
+    }
+    let hop = (s.speed*0.0012*(s.roll*0.34).sin()+0.008*(t*3.75).sin())*app.motion
+    app.look.beam.setValue(three.Vector4.new(s.px,s.pz,s.yaw,s.pulse))
+    app.look.clock.setValue(three.Vector4.new(t,shade.to_f64(),s.dash,app.motion))
+    app.look.ghost.setValue(three.Vector4.new(s.mx,s.mz,if s.off[0] || s.off[1] || s.off[2] { s.freeze } else { 0.0 },app.motion))
+    app.cart.position().set(s.px,0.0,s.pz)
+    app.cart.rotation().set(0.0,-s.yaw,0.014*s.lean,"YXZ")
+    app.clerk.position().set(s.mx,0.073+0.052*(s.stalk*1.88+t*2.05).sin(),s.mz)
+    app.clerk.rotation().set(0.045+0.034*(s.stalk*1.79+t*1.06).sin(),s.myaw,0.046*(s.stalk*1.85+t*0.82).sin(),"YXZ")
+    for part in app.parts { dress(part,s,t,s.lean,hop) }
+    aim(app.camera,s,app.aspect,app.motion)
+    if app.quality == 0 { app.renderer.render(app.scene,app.camera) }
+    else { app.pipeline.render(mut app.renderer) }
+}
+pub fn resize(mut app: App, width: f64, height: f64) {
+    app.aspect = width/height
+    app.camera.setAspect(app.aspect)
+    app.camera.updateProjectionMatrix()
+    app.renderer.setSize(width,height)
+}

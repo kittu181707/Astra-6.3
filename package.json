@@ -1,0 +1,21 @@
+{
+  "name": "last-checkout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "art-preview": "node tools/build.mjs --art-preview",
+    "build": "node tools/build.mjs",
+    "check": "node tools/build.mjs --check",
+    "art": "node tools/scenery.mjs",
+    "verify": "node tools/verify.mjs",
+    "verify:http": "node tools/verify-http.mjs",
+    "preview": "node tools/serve.mjs",
+    "host": "node tools/build.mjs --host-only",
+    "probe": "node tools/build.mjs --probe"
+  },
+  "devDependencies": {
+    "sharp": "0.35.6"
+  }
+}

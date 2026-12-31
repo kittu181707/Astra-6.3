@@ -1,0 +1,41 @@
+namespace checkout
+
+// Payload from the offline modeller, one indexed mesh with optional 3x4
+// transforms. Upload each attribute once and share the product geometry.
+priv fn model(data: [f32], count: u64, elements: u64, copies: u64, material: three.Material) -> three.Object3D {
+    let geometry = three.BufferGeometry.new()
+    let positions: Vec<f32> = Vec.with_capacity(count*3)
+    let normals: Vec<f32> = Vec.with_capacity(count*3)
+    let texcoords: Vec<f32> = Vec.with_capacity(count*2)
+    let ink: Vec<f32> = Vec.with_capacity(count*4)
+    for i: u64 in 0..count {
+        let o = i*12
+        for j: u64 in 0..3 {
+            positions.push(data[o+j])
+            normals.push(data[o+3+j])
+        }
+        texcoords.push(data[o+6])
+        texcoords.push(data[o+7])
+        for j: u64 in 0..4 { ink.push(data[o+8+j]) }
+    }
+    let indices: Vec<u32> = Vec.with_capacity(elements)
+    for i: u64 in 0..elements { indices.push(data[count*12+i].to_u32()) }
+    geometry.setAttribute("position",three.Float32BufferAttribute.new(move positions,3.0))
+    geometry.setAttribute("normal",three.Float32BufferAttribute.new(move normals,3.0))
+    geometry.setAttribute("uv",three.Float32BufferAttribute.new(move texcoords,2.0))
+    geometry.setAttribute("ink",three.Float32BufferAttribute.new(move ink,4.0))
+    geometry.setIndex(move indices)
+    geometry.computeBoundingSphere()
+    if copies == 0 { return three.Mesh.new(geometry,.Some(material)) }
+    let mesh = three.InstancedMesh.new(geometry,material,copies.to_u32())
+    for i: u64 in 0..copies {
+        let n = count*12+elements+12*i
+        let x = three.Matrix4.new()
+        x.set(data[n].to_f64(),data[n+1].to_f64(),data[n+2].to_f64(),data[n+3].to_f64(),
+              data[n+4].to_f64(),data[n+5].to_f64(),data[n+6].to_f64(),data[n+7].to_f64(),
+              data[n+8].to_f64(),data[n+9].to_f64(),data[n+10].to_f64(),data[n+11].to_f64(),
+              0.0,0.0,0.0,1.0)
+        mesh.setMatrixAt(i.to_u32(),x)
+    }
+    mesh
+}

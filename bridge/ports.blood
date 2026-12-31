@@ -1,0 +1,28 @@
+namespace web
+
+@export("load_part")
+pub fn load_part(app: u64, role: u32, id: u32, vertices: u32, indices: u32, instances: u32, data: [f32]) {
+    provide { std.Unsafe } {
+        std.web.Ref.from_id<checkout.App>(app).edit { a =>
+            checkout.load(mut a,role.to_u64(),id.to_u64(),vertices.to_u64(),indices.to_u64(),instances.to_u64(),data)
+        }
+    }
+}
+
+@export("new_shift")
+pub fn new_shift(app: u64, code: u32, night: u32, quality: u32) {
+    provide { std.Unsafe } {
+        std.web.Ref.from_id<checkout.App>(app).edit { a =>
+            checkout.begin(mut a,code.to_u64(),night.to_u64(),quality)
+        }
+    }
+}
+
+@export("controls")
+pub fn controls(app: u64, dt: f64, pedal: f64, turn: f64, brake: u32, take: u32, flash: u32, pan: f64, pitch: f64, command: u32, mut ui: [f32]) {
+    provide { std.Unsafe } {
+        std.web.Ref.from_id<checkout.App>(app).edit { a =>
+            checkout.input(mut a,dt,pedal,turn,brake!=0,take!=0,flash!=0,pan,pitch,command.to_u64(),mut ui)
+        }
+    }
+}

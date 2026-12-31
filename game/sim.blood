@@ -1,0 +1,475 @@
+// World units are metres. The floor plane is XZ. Heading zero points north (-Z).
+namespace checkout
+
+priv struct Point { x: f64, z: f64 }
+priv struct Rect { x: f64, z: f64, w: f64, d: f64, h: f64 }
+priv struct Loose { x: f64, z: f64, vx: f64, vz: f64, y: f64, vy: f64, spin: f64, kind: u64 }
+
+const READY: u64 = 0
+const DRIVE: u64 = 1
+const OFFER: u64 = 2
+const ESCAPED: u64 = 3
+const LOST: u64 = 4
+const BONUS: u64 = 5
+const LANE: u64 = 19
+const NONE: u64 = 20
+
+priv struct Shift {
+    phase: u64, timer: f64, elapsed: f64, night: u64, slip: u64
+    code: u64, rng: u64, goals: Vec<u64>, bag: Vec<bool>, off: Vec<bool>
+    loc: Vec<Point>, walls: Vec<Rect>, loose: Vec<Loose>
+    px: f64, pz: f64, yaw: f64, vx: f64, vz: f64, steer: f64
+    speed: f64, lean: f64, drift: f64, sliding: bool, dash: f64, impact: f64, roll: f64
+    cam: f64, lift: f64, arm: f64, pan: f64, glance: f64, look: f64
+    nav: Vec<Point>, cost: Vec<f64>, dest: Point, rethink: f64,
+    mx: f64, mz: f64, myaw: f64, stalk: f64, freeze: f64, pulse: f64, charge: f64
+    total: u64, chain: u64, maxChain: u64, combo: f64, boostCount: u64, mistakes: u64
+    event: u64, signal: u64, detail: u64, age: f64, near: u64, closest: u64, bill: u64
+}
+
+priv fn mixf(a: f64, b: f64, t: f64) -> f64 { a + (b-a)*t.min(1.0) }
+priv fn sq(x: f64, z: f64) -> f64 { x*x + z*z }
+priv fn wrapAngle(d: f64) -> f64 { std.f64.atan2(d.sin(),d.cos()) }
+priv fn next(mut state: u64, bound: u64) -> u64 {
+    state = (state*48271) % 2147483647
+    state % bound
+}
+priv fn order(seed: u64) -> Vec<u64> {
+    // Two nearby stops to start. Seven fresh counters and one return visit follow.
+    let state = seed
+    let first: u64 = next(mut state, 2)*2
+    let rest: Vec<u64> = [2-first,3,4,5,6,7,8]
+    for i: u64 in 0..6 {
+        let k = i + next(mut state, 7-i)
+        let tmp = rest[k]
+        rest[k] = rest[i]
+        rest[i] = tmp
+    }
+    let list: Vec<u64> = [2+next(mut state,2),first*2+next(mut state,2)]
+    for i: u64 in 0..6 { list.push(2*rest[i]+next(mut state,2)) }
+    let back = list[next(mut state,5)]
+    list.push(if back % 2 == 0 { back+1 } else { back-1 })
+    list.push(18)
+    list
+}
+priv fn shift(code: u64, night: u64) -> Shift {
+    let seed = code + (night-1)*8000000
+    let pickup: Vec<bool> = []
+    for i: u64 in 0..19 { pickup.push(false) }
+    let dark: Vec<bool> = []
+    for i: u64 in 0..9 { dark.push(false) }
+    Shift {
+        phase: READY, timer: 3.1, elapsed: 0.0, night, slip: 0,
+        code, rng: seed, goals: order(seed), bag: move pickup, off: move dark,
+        loc: stock(), walls: fixtures(), loose: spills(),
+        px: -0.5, pz: 21.65, yaw: 0.29, vx: 0.0, vz: 0.0, steer: 0.0,
+        speed: 0.0, lean: 0.0, drift: 0.0, sliding: false, dash: 0.0, impact: 0.0, roll: 0.0,
+        cam: 0.29, lift: 0.0, arm: 4.25, pan: 0.0, glance: 0.0, look: 0.0,
+        nav: nodes(), cost: paths(), dest: Point { x: 0.0, z: 0.0 }, rethink: 0.0,
+        mx: 5.55, mz: 16.12, myaw: -0.83, stalk: 0.0, freeze: 2.4, pulse: 0.0, charge: 1.0,
+        total: 0, chain: 0, maxChain: 0, combo: 0.0, boostCount: 0, mistakes: 0,
+        event: 0, signal: 0, detail: 0, age: 0.0, near: NONE, closest: 2, bill: 0
+    }
+}
+
+priv fn zone(x: f64, z: f64) -> u64 {
+    let row: u64 = if z > 6.35 { 0 } else if z < -9.3 { 6 } else { 3 }
+    if x < -10.0 { row } else if x > 10.0 { row+2 } else { row+1 }
+}
+priv fn isDark(s: Shift, x: f64, z: f64) -> bool {
+    z < 20.35 && (s.phase == BONUS || s.off[zone(x,z)])
+}
+priv fn firstItem(slip: u64) -> u64 {
+    if slip == 0 { 0 } else if slip == 1 { 2 } else if slip == 2 { 5 } else { 9 }
+}
+priv fn listSize(slip: u64) -> u64 { if slip == 3 { 1 } else { slip+2 } }
+priv fn wanted(s: Shift, id: u64) -> bool {
+    for i: u64 in 0..listSize(s.slip) {
+        if s.goals[firstItem(s.slip)+i] == id { return true }
+    }
+    false
+}
+priv fn ping(mut s: Shift, what: u64, value: u64) {
+    s.event = s.event + 1
+    s.signal = what
+    s.detail = value
+    s.age = 0.0
+}
+
+priv fn goals(mut s: Shift) {
+    let pickup = NONE
+    let nearest = LANE
+    let reach = 3.1 * 3.1
+    let best = 10000.0
+    for i: u64 in 0..19 {
+        if s.bag[i] || (i == 18 && s.phase != BONUS) { continue }
+        let dx = s.loc[i].x-s.px
+        let dz = s.loc[i].z-s.pz
+        let d = sq(dx,dz)
+        let matchList = wanted(s,i)
+        if matchList && d < best { nearest = i; best = d }
+        // A forgiving drive-by grab with a bias for items actually on the receipt.
+        if d < 9.61 && (dx*s.yaw.sin()-dz*s.yaw.cos() > -2.25 || d < 6.25) {
+            let cost = d - (if matchList { 9.61 } else { 0.0 })
+            if cost < reach { pickup = i; reach = cost }
+        }
+    }
+    s.closest = nearest
+    s.near = if nearest == LANE && s.pz >= 22.2 && s.px.abs() < 3.2 { LANE } else { pickup }
+}
+
+priv fn subtotal(s: Shift) -> u64 {
+    s.total + (s.timer.max(0.0)*10.0).to_u64() + 250*s.night
+}
+priv fn ring(mut s: Shift) {
+    s.total = s.total + 300
+    s.combo = 0.0
+    s.chain = 0
+    s.charge = 1.0
+    s.dash = 0.0
+    s.drift = 0.0
+    s.vx = 0.0
+    s.vz = 0.0
+    s.speed = 0.0
+    s.steer = 0.0
+    s.sliding = false
+    s.yaw = 0.0
+    s.cam = 0.0
+    s.pan = 0.0
+    s.lean = 0.0
+    s.look = 0.0
+    s.px = 0.0
+    s.pz = 22.3
+    s.arm = 4.25
+    if s.slip < 2 {
+        s.slip = s.slip + 1
+        s.freeze = 2.6
+        s.timer = s.timer + 8.0
+        let round = s.slip
+        ping(mut s,4,round)
+    } else if s.slip == 2 {
+        s.phase = OFFER
+        s.bill = subtotal(s)
+        ping(mut s,5,0)
+    } else {
+        s.phase = ESCAPED
+        s.bill = 2*s.bill
+        ping(mut s,6,1)
+    }
+}
+priv fn grab(mut s: Shift) {
+    let id = s.near
+    if id == NONE {
+        if s.closest == LANE { ping(mut s,15,0) } else { ping(mut s,1,0) }
+        return
+    }
+    if id == LANE { ring(mut s); return }
+    if !wanted(s,id) {
+        s.chain = 0
+        s.combo = 0.0
+        s.mistakes = s.mistakes + 1
+        ping(mut s,2,id)
+        return
+    }
+    s.bag[id] = true
+    if id < 18 { s.off[id/2] = true }
+    s.chain = s.chain + 1
+    if s.chain > s.maxChain { s.maxChain = s.chain }
+    s.combo = 10.0
+    s.total = s.total + 150*s.chain
+    if s.speed > 7.0 { s.total = s.total + 75 }
+    s.charge = (s.charge + 0.28).min(1.0)
+    s.freeze = s.freeze.max(1.5)
+    ping(mut s,3,id)
+    goals(mut s)
+}
+
+// Rounded contact against the actual footprints of counters and pillars.
+// Resolve tangential velocity separately, so a grazing hit never stops the cart.
+priv fn constrain(mut s: Shift, nx: f64, nz: f64, depth: f64) {
+    s.px = s.px + nx*depth
+    s.pz = s.pz + nz*depth
+    let into = (s.vx*nx+s.vz*nz).min(0.0)
+    s.vx = s.vx - 1.18*into*nx
+    s.vz = s.vz - 1.18*into*nz
+    if into < -4.5 && s.impact < 0.04 {
+        s.impact = (-into*0.024).min(0.32)
+        s.dash = 0.0
+        if s.age > 0.6 { ping(mut s,7,0) }
+    }
+}
+priv fn collide(mut s: Shift) {
+    let radius = 0.7
+    for i: u64 in 0..s.walls.len() {
+        let b = s.walls[i]
+        let rx = s.px-b.x
+        let rz = s.pz-b.z
+        if rx.abs() >= b.w+radius || rz.abs() >= b.d+radius { continue }
+        let dx = rx - rx.min(b.w).max(-b.w)
+        let dz = rz - rz.min(b.d).max(-b.d)
+        let dist = sq(dx,dz).sqrt()
+        if dist > 0.00001 && dist < radius { constrain(mut s,dx/dist,dz/dist,radius-dist) }
+    }
+    let north = -27.95 - s.pz
+    let south = s.pz - 26.3
+    if north > 0.0 { constrain(mut s,0.0,1.0,north) }
+    if south > 0.0 { constrain(mut s,0.0,-1.0,south) }
+}
+priv fn scatter(mut s: Shift, dt: f64) {
+    for i: u64 in 0..s.loose.len() {
+        let obj = s.loose[i]
+        let dx = obj.x-s.px
+        let dz = obj.z-s.pz
+        let d = sq(dx,dz)
+        if d < 0.70 && (dx*s.vx+dz*s.vz) > 0.0 && obj.y < 0.08 && s.speed > 1.5 {
+            let scale = 3.6/d.sqrt().max(0.05)
+            obj.vx = dx*scale + s.vx*0.56
+            obj.vz = dz*scale + s.vz*0.56
+            obj.vy = 1.0 + s.speed*0.27
+            if s.age > 0.36 { ping(mut s,8,obj.kind) }
+        }
+        if obj.vy != 0.0 || obj.vx != 0.0 || obj.vz != 0.0 {
+            obj.y = obj.y+obj.vy*dt
+            obj.x = obj.x+obj.vx*dt
+            obj.z = obj.z+obj.vz*dt
+            obj.vy = obj.vy - dt*12.8
+            obj.spin = obj.spin + dt*(obj.vx + obj.vz)*2.5
+            if obj.y < 0.0 {
+                obj.y = 0.0
+                obj.vy = -obj.vy*0.42
+                if obj.vy < 0.54 { obj.vy = 0.0 }
+                obj.vx = obj.vx*0.69
+                obj.vz = obj.vz*0.69
+                if sq(obj.vx,obj.vz) < 0.02 { obj.vx = 0.0; obj.vz = 0.0 }
+            }
+            s.loose[i] = obj
+        }
+    }
+}
+priv fn steer(mut s: Shift, dt: f64, pedal: f64, wheel: f64, handbrake: bool) {
+    s.steer = mixf(s.steer,wheel,dt*10.8)
+    let drift = handbrake && s.speed > 3.0
+    if s.sliding && !handbrake && s.drift > 0.23 {
+        s.dash = 0.17+0.61*s.drift
+        s.boostCount = s.boostCount+1
+        s.charge = (s.charge + s.drift*0.18).min(1.0)
+        if s.age > 0.35 { ping(mut s,9,0) }
+    }
+    s.sliding = drift
+    s.drift = if drift { (s.drift+dt*(s.steer.abs()*0.84+0.14)).min(1.0) } else { 0.0 }
+    let turn = if drift { 2.95 } else { 2.58 - s.speed.min(11.0)*0.048 }
+    s.yaw = s.yaw + s.steer*dt*turn
+    s.lean = mixf(s.lean,s.steer*(s.speed*0.13).min(1.0),dt*6.75)
+    let fx = s.yaw.sin()
+    let fz = -s.yaw.cos()
+    let along = s.vx*fx+s.vz*fz
+    let across = -s.vx*fz+s.vz*fx
+    let aim = if s.dash > 0.0 { 16.5 } else if pedal < 0.0 { 5.7*pedal } else if drift { 8.25*pedal } else { 10.1*pedal }
+    let power = if s.dash > 0.0 { 44.0 } else if pedal*along < 0.0 { 22.5 } else if pedal == 0.0 { 8.4 } else { 13.0 }
+    let forward = along + (aim-along).max(-dt*power).min(dt*power)
+    let side = across*(1.0-dt*(if drift { 2.32 } else { 11.8 }))
+    s.vx = fx*forward - fz*side
+    s.vz = fz*forward + fx*side
+    s.px = s.px + s.vx*dt
+    s.pz = s.pz + s.vz*dt
+    collide(mut s)
+    s.speed = sq(s.vx,s.vz).sqrt()
+    s.roll = s.roll + dt*(s.vx*fx+s.vz*fz)*12.7
+    scatter(mut s,dt)
+}
+
+// A segment test against expanded obstacles also keeps the chase camera out of stock.
+priv fn clear(s: Shift, x: f64, z: f64, tx: f64, tz: f64, radius: f64, height: f64) -> bool {
+    let dx = if (tx-x).abs() < 0.00001 { 0.00001 } else { tx-x }
+    let dz = if (tz-z).abs() < 0.00001 { 0.00001 } else { tz-z }
+    for i: u64 in 0..s.walls.len() {
+        let b = s.walls[i]
+        if b.h < height { continue }
+        let sx = (b.x-x)/dx
+        let sz = (b.z-z)/dz
+        let ex = (b.w+radius)/dx.abs()
+        let ez = (b.d+radius)/dz.abs()
+        if (sx-ex).max(sz-ez).max(0.0) <= (sx+ex).min(sz+ez).min(1.0) { return false }
+    }
+    true
+}
+priv fn path(s: Shift) -> Point {
+    let pos = Point { x: s.px, z: s.pz.min(20.0) }
+    if clear(s,s.mx,s.mz,pos.x,pos.z,0.36,0.0) { return pos }
+    let dest = pos
+    let best = 99999.0
+    let from: Vec<u64> = []
+    let to: Vec<u64> = []
+    let n = s.nav.len()
+    for i: u64 in 0..n {
+        let p = s.nav[i]
+        if clear(s,s.mx,s.mz,p.x,p.z,0.36,0.0) { from.push(i) }
+        if clear(s,pos.x,pos.z,p.x,p.z,0.36,0.0) { to.push(i) }
+    }
+    for i: u64 in 0..from.len() {
+        let a = s.nav[from[i]]
+        let dist = sq(a.x-s.mx,a.z-s.mz).sqrt()
+        if dist < 0.11 { continue }
+        for j: u64 in 0..to.len() {
+            let b = s.nav[to[j]]
+            let value = dist+s.cost[from[i]*n+to[j]]+sq(b.x-pos.x,b.z-pos.z).sqrt()
+            if value < best { best = value; dest = a }
+        }
+    }
+    dest
+}
+priv fn chase(mut s: Shift, dt: f64) {
+    s.charge = (s.charge + dt*0.083).min(1.0)
+    if !s.off[0] && !s.off[1] && !s.off[2] { return }
+    s.freeze = (s.freeze-dt).max(0.0)
+    if s.freeze > 0.0 { return }
+    let distance = sq(s.px-s.mx,s.pz-s.mz).sqrt()
+    let dark = isDark(s,s.px,s.pz)
+    let penalty = (s.night.to_f64()-1.0).min(7.0)*0.24
+    let pace = if s.phase == BONUS { 5.28 } else if dark { 3.05 + s.slip.to_f64()*0.69 + penalty } else { 2.45 + penalty }
+    let limit = if dark { 0.0 } else { 4.45 }
+    s.rethink = s.rethink-dt
+    if s.rethink <= 0.0 || sq(s.dest.x-s.mx,s.dest.z-s.mz) < 0.0025 {
+        s.dest = path(s)
+        s.rethink = 0.24
+    }
+    let dx = s.dest.x-s.mx
+    let dz = s.dest.z-s.mz
+    let frac = (dt*pace/sq(dx,dz).sqrt().max(0.0001)).min(1.0)
+    if distance > limit {
+        s.mx = s.mx + dx*frac
+        s.mz = s.mz + dz*frac
+        s.stalk = s.stalk+dt*pace
+    }
+    s.myaw = s.myaw + wrapAngle(std.f64.atan2(dx,dz)-s.myaw)*(dt*12.0).min(1.0)
+    if dark && distance < 1.13 {
+        s.phase = LOST
+        s.bill = 0
+        ping(mut s,11,0)
+    }
+}
+priv fn chaseCam(mut s: Shift, dt: f64, pan: f64, lift: f64) {
+    if pan.abs()+lift.abs() > 0.0001 {
+        s.pan = (s.pan+pan).min(3.14159).max(-3.14159)
+        s.look = (s.look+lift).max(-0.82).min(1.9)
+        s.glance = 0.75
+    }
+    s.glance = s.glance-dt
+    if s.glance < 0.0 {
+        s.pan = mixf(s.pan,0.0,dt*5.4)
+        s.look = mixf(s.look,0.0,dt*5.4)
+    }
+    s.cam = s.cam + wrapAngle(s.yaw+s.pan-s.cam)*(dt*10.6).min(1.0)
+    s.lift = mixf(s.lift,s.look,dt*8.0)
+    let dx = -s.cam.sin()
+    let dz = s.cam.cos()
+    let low = 0.0
+    let high = if s.dash > 0.0 { 4.75 } else { 4.25 + s.speed*0.02 }
+    for i: u64 in 0..6 {
+        let d = (low+high)*0.5
+        if clear(s,s.px,s.pz,s.px+dx*d,s.pz+dz*d,0.20,1.55) && (s.pz+dz*d).abs() < 29.4 {
+            low = d
+        } else { high = d }
+    }
+    s.arm = mixf(s.arm,low,dt*5.8).min(low)
+}
+priv fn seconds(night: u64) -> f64 { 154.0-(night.to_f64()-1.0).min(8.0)*8.0 }
+priv fn advance(mut s: Shift, delta: f64, pedal: f64, turn: f64, brake: bool, take: bool, flash: bool, pan: f64, lift: f64, command: u64) {
+    let dt = delta.max(0.0).min(0.12)
+    if s.phase == OFFER {
+        if command == 2 { s.phase = ESCAPED; ping(mut s,6,0) }
+        if command == 3 {
+            s.phase = BONUS
+            s.slip = 3
+            s.timer = (s.timer+6.0).min(36.0).max(22.0)
+            s.charge = 1.0
+            s.mx = 14.0
+            s.mz = 13.2
+            s.rethink = 0.0
+            s.freeze = 3.0
+            ping(mut s,14,0)
+            goals(mut s)
+        }
+        return
+    }
+    if s.phase == LOST || s.phase == ESCAPED { return }
+    s.age = s.age + dt
+    s.timer = s.timer - dt
+    if s.phase == READY {
+        goals(mut s)
+        if s.timer <= 0.0 {
+            s.timer = seconds(s.night)
+            s.phase = DRIVE
+            ping(mut s,10,0)
+        }
+        return
+    }
+    if s.timer <= 0.0 {
+        s.phase = LOST
+        s.timer = 0.0
+        s.bill = 0
+        ping(mut s,12,0)
+        return
+    }
+    if flash && s.charge >= 0.999 {
+        s.pulse = 0.85
+        s.charge = 0.0
+        s.freeze = 4.0
+        ping(mut s,13,0)
+    }
+    s.elapsed = s.elapsed+dt
+    s.combo = (s.combo-dt).max(0.0)
+    if s.combo <= 0.0 { s.chain = 0 }
+    s.dash = (s.dash-dt).max(0.0)
+    s.impact = (s.impact-dt).max(0.0)
+    s.pulse = (s.pulse-dt).max(0.0)
+    let left = dt
+    while left > 0.000001 {
+        let step = left.min(0.01111111)
+        steer(mut s,step,pedal,turn,brake)
+        left = left-step
+    }
+    chaseCam(mut s,dt,pan,lift)
+    goals(mut s)
+    if s.near == LANE || take { grab(mut s); goals(mut s) }
+    if s.phase == DRIVE || s.phase == BONUS { chase(mut s,dt) }
+}
+
+// Compact UI snapshot. Only this module decides on rewards, targets and collisions.
+priv fn report(s: Shift, mut out: [f32]) {
+    out[0]=s.phase.to_f32()
+    out[1]=s.timer.to_f32()
+    out[2]=s.elapsed.to_f32()
+    out[3]=s.slip.to_f32()
+    out[4]=s.px.to_f32()
+    out[5]=s.pz.to_f32()
+    out[6]=s.yaw.to_f32()
+    out[7]=s.cam.to_f32()
+    out[8]=s.speed.to_f32()
+    out[9]=s.charge.to_f32()
+    out[10]=s.dash.to_f32()
+    out[11]=s.drift.to_f32()
+    out[12]=s.mx.to_f32()
+    out[13]=s.mz.to_f32()
+    out[14]=s.freeze.to_f32()
+    out[15]=s.impact.to_f32()
+    out[16]=s.near.to_f32()
+    out[17]=s.closest.to_f32()
+    out[18]=s.total.to_f32()
+    out[19]=s.chain.to_f32()
+    out[20]=s.combo.to_f32()
+    out[21]=s.event.to_f32()
+    out[22]=s.signal.to_f32()
+    out[23]=s.detail.to_f32()
+    out[24]=s.bill.to_f32()
+    out[25]=s.boostCount.to_f32()
+    out[26]=s.maxChain.to_f32()
+    out[27]=s.mistakes.to_f32()
+    out[28]=if isDark(s,s.px,s.pz) { 1.0 } else { 0.0 }
+    out[29]=s.pulse.to_f32()
+    out[30]=listSize(s.slip).to_f32()
+    out[31]=s.night.to_f32()
+    for i: u64 in 0..listSize(s.slip) { out[32+i] = s.goals[firstItem(s.slip)+i].to_f32() }
+    for i: u64 in 0..19 { out[36+i] = if s.bag[i] { 1.0 } else { 0.0 } }
+    for i: u64 in 0..9 { out[55+i] = if s.off[i] || s.slip == 3 { 1.0 } else { 0.0 } }
+}

@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><title>Bell's Market model print</title>
+<script type="module">
+import {featureBits,open} from './app.js'
+import {adapterRecord} from './adapter.js'
+import {executor} from './exec.js'
+import {assets} from './assets/index.js'
+const width=2560,height=1440
+const adapter=await navigator.gpu.requestAdapter()
+const device=await adapter.requestDevice()
+const show=msg=>console.error(String(msg))
+device.onuncapturederror=e=>show(e.error.message)
+const app=await open(width,height,0,0,featureBits(device))
+if(!app.wasm.plate||app.wasm.controls)throw Error('Expecting art module')
+app.push(30,adapterRecord(adapter,device))
+let received=0
+const loader=assets((k,v,b)=>{if(k===32)received++;if(k===33)show('Texture error');app.push(k,v,b)},app.memory,device)
+// A standalone offscreen GPU color buffer. No surface is shown to the user.
+let color
+const ctx={
+ configure:({format,usage,viewFormats})=>{
+   color=device.createTexture({format,usage,viewFormats,size:[width,height]})
+ },
+ getCurrentTexture:()=>color
+}
+const output={width,height,style:{},getContext:()=>ctx}
+const exec=executor(device,output,app.memory,app.push,show,undefined,loader.request)
+const world=await fetch('./store.json').then(r=>r.json())
+const raw=await fetch('./assets/bell.lcm').then(r=>r.arrayBuffer())
+const source=new Uint8Array(raw)[0]===31?await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():raw
+const words=new Uint32Array(source)
+let off=2
+const {wasm,handle}=app
+const view=new URLSearchParams(location.search).get('view')
+if(view==='face')wasm.compose(handle,4.105,2.335,17.65,.105,-.741,42)
+if(view==='clerk')wasm.compose(handle,2.779,1.88,19.37,.004,-.728,49)
+if(view==='aisle')wasm.compose(handle,14.81,1.93,18.12,-.091,.057,62)
+if(view==='lane')wasm.compose(handle,-.50,2.0,16.12,.002,3.14,62)
+if(view==='shelves')wasm.compose(handle,-8.74,1.77,5.0,-.041,-.133,65)
+const ptr=wasm.blood_alloc(4800000,16)>>>0
+const transform=wasm.blood_alloc(7*4,16)>>>0
+const art=(r,i)=>{
+ const side=i%2===0?-1:1
+ const parent=(x,z,yaw,u=0,h=0,v=0)=>[x+u*Math.cos(yaw)+v*Math.sin(yaw),h,z-u*Math.sin(yaw)+v*Math.cos(yaw),0,yaw]
+ if(r===3||r===4)return parent(-.5,21.65,-.29)
+ if(r===6)return parent(-.5,21.65,-.29,side*.292,.091,i<2?-.453:.506)
+ if(r===7||r===15)return parent(5.55,16.12,-.83)
+ if(r===8||r===9)return [...parent(5.55,16.12,-.83,r===8?-.403:.403,r===8?2.364:2.476,-.046),r===8?-.11:.11]
+ if(r===10||r===11){
+   if(i>17)return
+   const p=world.goods[i],active=i===2||i===1
+   if(r===11&&!active)return
+   return [p.x,1.28,p.z,0,r===11?1.5:.88+i,0,active?1.18:.83]
+ }
+ if(r===12){let [x,z]=world.loose[i];return [x,.105,z,0,i*4.11]}
+ if(r===13)return
+ if(r===14)return [4.04,5.67,12.015,0,0,i?.269:3.56]
+ return [0,0,0]
+}
+for(let j=0;j<words[1];j++){
+ const [r,i,n,e,c,sz]=words.subarray(off,off+6)
+ const pose=art(r,i)
+ off+=6
+ if(pose){
+   let [x,y,z,a=0,b=0,d=0,k=1]=pose
+   if(sz*4>4800000)throw Error('section too large')
+   new Uint8Array(app.memory.buffer,ptr,sz*4).set(new Uint8Array(source,off*4,sz*4))
+   new Float32Array(app.memory.buffer,transform,7).set([x,y,z,a,b,d,k])
+   try{wasm.plate(handle,r,n,e,c,ptr,sz,transform,7)}catch(e){console.error('batch',j);throw e}
+ }
+ off+=sz
+}
+console.log('Geometry loaded')
+await exec.execute(app.frame(0))
+await device.queue.onSubmittedWorkDone()
+for(let j=0;j<350&&received<4;j++)await new Promise(r=>setTimeout(r,55))
+console.log('Maps',received)
+await exec.execute(app.frame(0))
+await device.queue.onSubmittedWorkDone()
+const buf=device.createBuffer({size:width*height*4,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST})
+const enc=device.createCommandEncoder()
+enc.copyTextureToBuffer({texture:color},{buffer:buf,bytesPerRow:width*4},[width,height])
+device.queue.submit([enc.finish()])
+await buf.mapAsync(GPUMapMode.READ)
+const data=new Uint8Array(buf.getMappedRange())
+if(navigator.gpu.getPreferredCanvasFormat().startsWith('bgra')){
+ for(let i=0;i<data.length;i+=4){let t=data[i];data[i]=data[i+2];data[i+2]=t}
+}
+await fetch('/print',{method:'POST',body:data})
+console.log('STILL READY')
+</script></html>
