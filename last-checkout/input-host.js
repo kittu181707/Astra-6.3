@@ -57,6 +57,7 @@ export function bindInput(actions){
       return
    }
    if(!a.driving()){
+     if(k==='KeyR'&&!e.repeat&&!a.dialog())a.retry()
      if(k==='Enter'&&!e.repeat&&!e.target.matches('button')&&!a.dialog()){e.preventDefault();a.confirm()}
      return
    }

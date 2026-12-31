@@ -1,7 +1,7 @@
-import {createEngine} from './engine.js?v=1c17d7243833'
-import {inputKind,resetInput,bindInput,readInput} from './input-host.js?v=1c17d7243833'
-import {stock,display,newHud,duration,points} from './hud.js?v=1c17d7243833'
-import {ambient,cue,unlock,mix,disposeSound,farewell} from './soundscape.js?v=1c17d7243833'
+import {createEngine} from './engine.js?v=c43f218f9bed'
+import {inputKind,resetInput,bindInput,readInput} from './input-host.js?v=c43f218f9bed'
+import {stock,display,newHud,duration,points} from './hud.js?v=c43f218f9bed'
+import {ambient,cue,unlock,mix,disposeSound,farewell} from './soundscape.js?v=c43f218f9bed'
 
 const $=id=>document.getElementById(id)
 const icon=name=>'<svg class="icon" aria-hidden="true"><use href="#ic-'+name+'"/></svg>'
@@ -34,6 +34,11 @@ let code=validate(q.get('order'))?Number(q.get('order')):daily
 let night=validate(q.get('order'))&&/^\d{1,2}$/.test(q.get('night'))?Math.min(99,Math.max(1,Number(q.get('night')))):1
 let source=validate(q.get('order'))?'Shared order':"Today's order"
 let engine=null,initializing,scene='home',last=0,tickId=0,pendingFrame=false,command=0,failed=false
+// A shared order always brings up the same missing employee and the same lists.
+const staff=['Ellis','Jo','Ida','Sal','Ren','Max','Nell','Bea','Kit']
+const clerk=()=>staff[(code+night-1)%staff.length]
+let wager=0
+let target=validate(q.get('order'))&&/^[1-9]\d{0,5}$/.test(q.get('beat'))?Number(q.get('beat')):0
 let pausePane=false,toastTimer
 const cta=(id,style,label,ico)=>'<button id="'+id+'" class="'+style+'">'+(ico?icon(ico):'')+label+'</button>'
 const action=(id,fn)=>$(id).addEventListener('click',fn)
@@ -47,9 +52,12 @@ function toast(msg){
 }
 function menuText(){
  document.querySelectorAll('.serial').forEach(n=>n.textContent='#'+code)
- $('route').textContent=source
+ $('route').textContent=target?'Beat '+points(target):source
  $('play-label').textContent=night>1?'Night '+night:'Start shift'
  $('best').textContent=db.best?'Best '+points(db.best):'Personal best'
+ const past=db.records[orderKey()]
+ if(past||target)$('hook').innerHTML=(target?'Beat '+points(target)+' on this shift.':past.freed?'You got both of you out.':'You left '+clerk()+' behind.')+'<br><b>'+(target||past?.freed?'Every item kills the lights.':'Bring the golden pineapple back.')+'</b>'
+ else $('hook').innerHTML='Three lists to unlock the doors.<br><b>Lose, and you’re the next Clerk.</b>'
  for(let b of document.querySelectorAll('.sound')){
    b.setAttribute('aria-label',db.sound?'Mute sound':'Turn on sound')
    b.title=db.sound?'Mute':'Turn on sound'
@@ -108,7 +116,7 @@ function openGuide(){
  ]:[
     ['Drive / reverse','W / S'],['Steer','A / D'],['Look','Mouse'],['Grab','E / Click'],['Drift then boost','Hold Shift · Release'],['Stun the clerk','F'],['Quick restart','R'],['Pause / mute','P / M']
  ]
- openPanel('Night rules','<div class="chit"><b>From the last shift</b><br>Every time you take something, the lights die in that department. The clerk can only catch you in the dark. Stay on the trolley.</div>'+
+ openPanel('Night rules','<div class="chit"><b>Found in Mara’s trolley</b><br>Every item you take kills the lights in its department. The Clerk can only catch you in the dark. Read the red notes on your receipts.</div>'+
  '<p>Collect the items marked in <b>gold</b>. Cross the green checkout line after each list. Clear all three to cash out or bet everything on one last trip.</p>'+
  '<dl>'+controls.map(([a,b])=>'<dt>'+a+'</dt><dd><kbd>'+b+'</kbd></dd>').join('')+'</dl>'+
  '<p class="soft">Grab within 3 metres. Chain pickups within 10 seconds for a multiplier. Fast grabs earn 75 extra points. A drift boost also recharges your flash.</p>'+
@@ -118,14 +126,14 @@ function openGuide(){
 function options(){
  openPanel('Settings',
  '<label>Graphics <select id="quality"><option value="0">Performance</option><option value="1">Balanced</option><option value="2">High</option></select></label>'+
- '<p class="soft">Performance turns off bloom and floor reflections. Balanced and High adjust resolution as you race.</p>'+
+ '<p class="soft">Performance turns off bloom, reflections and edge smoothing. High adds contact shadows and the finest edges. Resolution adjusts as you race.</p>'+
  '<label>Sound <input type="checkbox" id="audioSetting"></label>'+
  '<label>Master <input type="range" min="0" max="100" id="volume"><output for="volume" id="volValue"></output></label>'+
- '<label>Clerk breathing <input type="range" min="0" max="100" id="clerkVolume"><output for="clerkVolume" id="clerkValue"></output></label>'+
+ '<label>Clerk sounds <input type="range" min="0" max="100" id="clerkVolume"><output for="clerkVolume" id="clerkValue"></output></label>'+
  '<label>Store announcements <input type="checkbox" id="announcements"></label>'+
  '<label>Soften sudden effects <input type="checkbox" id="nightAudio"></label>'+
  '<p class="soft">Headphones help you hear the Clerk around corners.</p>'+
- '<label>Reduced camera motion <input type="checkbox" id="calm"></label>'+
+ '<label>Reduced motion <input type="checkbox" id="calm"></label>'+
  '<p class="minor">Requires a WebGPU browser.</p>'+cta('saveOptions','primary','Done','check'))
  $('quality').value=db.quality
  $('audioSetting').checked=db.sound
@@ -156,11 +164,18 @@ function randomCode(){
 }
 function selectOrder(id,kind){
  code=id;night=1;source=kind
+ syncOrder()
  menuText()
  closePanel()
+}
+function syncOrder(){
+ target=0
  const url=new URL(location.href)
- url.searchParams.set('order',code)
- url.searchParams.delete('night')
+ url.searchParams.delete('beat')
+ if(code===daily&&night===1&&source==="Today's order")url.searchParams.delete('order')
+ else url.searchParams.set('order',code)
+ if(night>1)url.searchParams.set('night',night)
+ else url.searchParams.delete('night')
  try{history.replaceState(null,'',url)}catch{}
 }
 function orders(){
@@ -183,16 +198,17 @@ function scores(){
  let result=db.records[orderKey()]
  openPanel('Personal best',line('Best payout',points(db.best))+line('Nights cleared',db.clears)+line('Highest night',db.bestNight||'—')+
    '<h3>Order #'+code+' &nbsp; · &nbsp; Night '+night+'</h3>'+
-   (result?line('Payout',points(result.score))+line('Fastest clear',duration(result.time)):'<p>Finish all three lists and bank a score to set the first time for this order.</p>')+
+   (result?line('Payout',points(result.score))+line('Fastest clear',duration(result.time))+line('Clerk · '+clerk(),result.freed?'Clocked out':'Still on shift'):'<p>Finish all three lists and bank a score to set the first time for this order.</p>')+
    '<p class="soft">These results are saved in this browser.</p>'+cta('gotIt','primary','Back to menu'))
  action('gotIt',closePanel)
 }
-async function share(){
+async function share(score){
  const url=new URL(location.href)
  url.search=''
  url.hash=''
  url.searchParams.set('order',code)
  url.searchParams.set('night',night)
+ if(score>0)url.searchParams.set('beat',Math.floor(score))
  try{
     await navigator.clipboard.writeText(url.href)
     toast('Copied the challenge link')
@@ -253,6 +269,7 @@ function finish(h){
  ambient(false)
  resetInput()
  const score=h[24],doubled=h[3]===3
+ if(gamble)wager=score
  const old=db.records[orderKey()]
  const record=won&&score>(old?.score||0)
  if(won){
@@ -260,24 +277,28 @@ function finish(h){
     db.best=Math.max(score,db.best)
     db.clears++
     db.bestNight=Math.max(night,db.bestNight)
-    db.records[orderKey()]={score:Math.max(old?.score||0,score),time:Math.min(old?.time||Infinity,h[2])}
+    db.records[orderKey()]={score:Math.max(old?.score||0,score),time:Math.min(old?.time||Infinity,h[2]),freed:!!old?.freed||doubled}
     const entries=Object.entries(db.records)
     if(entries.length>256)db.records=Object.fromEntries(entries.slice(-256))
     save()
  }
  $('verdict').classList.toggle('fail',!gamble&&!won)
- $('verdict').textContent=gamble?'Double or nothing?':won?(doubled?'Double paid':'Clocked out'):h[22]===11?'Caught in the dark':'Store closed'
- $('conclusion').textContent=gamble?'Bank your points or race for the golden pineapple at the back. Get it through checkout in '+Math.ceil(Math.min(36,Math.max(22,h[1]+6)))+' seconds. Every aisle goes dark.':
-   won?(record?'Best payout for this order. ':'The clerk is locked inside. ')+(night<99?'Next night, new lists and a faster clerk.':'You beat the last night. Try a new order.'):
-   doubled?'The house keeps the whole payout. Your order is waiting for another run.':h[22]===11?'The clerk only catches you in dark aisles. Keep a flash ready before you grab the next item.':'All three lists have to go through the green lane. Load a boost on your way into a corner.'
- $('bill').innerHTML='<div class="total"><span>'+(gamble?'Payout':won?'Banked':'Lost')+'</span><b>'+points(gamble||won?score:h[18])+'</b></div>'+
+ const name=clerk()
+ const seconds=Math.ceil(Math.min(36,Math.max(22,h[1]+6)))
+ $('stub').textContent=gamble?'Last offer':won?(doubled?'Two timecards':'One timecard'):'New hire · Mara'
+ $('verdict').textContent=gamble?'Leave alone?':won?(doubled?'Both free':'Clocked out'):h[22]===11?'Caught in the dark':'Store closed'
+ const challenge=target?(score>target?'Challenge won by '+points(score-target)+'.':score===target?'A tie. One more point beats it.':points(target-score+1)+' to beat the challenge.'):record?'New best for this order.':''
+ $('conclusion').textContent=gamble?'Bank your points and leave '+name+' behind. Or bring the golden pineapple back in '+seconds+'s of darkness to free '+name+' and double your payout. Fail and lose it all.':
+   won?(doubled?'Two timecards punch out. For the first time since 1978, '+name+' steps into the rain. ':'The doors open. Behind you, '+name+' starts another shift. The golden pineapple could set you both free. ')+challenge:
+   doubled?'The till takes your payout. Two aprons hang by the door now. One has your name on it.':h[22]===11?'The Clerk hands you a badge. It already says MARA. Next run, save a flash for the dark aisles.':'The door bolts shut. Your first shift as Clerk starts now. Get every list back to the green line before time runs out.'
+ $('bill').innerHTML='<div class="total"><span>'+(gamble?'Payout':won?'Banked':'Lost')+'</span><b>'+points(gamble||won?score:doubled?wager:h[18])+'</b></div>'+
    (gamble?line('If you make it back',points(score*2)):line('Time on the floor',duration(h[2])))+
    line('Best chain · Boosts',h[26]+'×  ·  '+h[25])+
    line('Night '+night+' · Lists cleared',(won||gamble?3:h[3])+' / 3')
  const choices=$('choices')
  screen('result')
  if(gamble){
-    choices.innerHTML=cta('bank','primary','Bank points','check')+cta('double','primary risk','Risk it','flash')
+    choices.innerHTML=cta('bank','primary','Bank points','check')+cta('double','primary risk','Save '+name,'flash')
     action('bank',()=>choose(2));action('double',()=>choose(3))
  }else{
     const next=won&&night<99
@@ -285,11 +306,11 @@ function finish(h){
        cta('again',next?'secondary':'primary','Run again','retry')+
        (!next?cta('another','secondary','New order','shuffle'):'')+
        '<div class="actions">'+cta('challenge','bare','Challenge a friend','link')+cta('home','bare','Menu')+'</div>'
-    if(next)action('nextNight',()=>{night++;start()})
+    if(next)action('nextNight',()=>{night++;syncOrder();start()})
     if(!next)action('another',()=>{selectOrder(randomCode(),'Random order');start()})
     action('again',()=>start())
     action('home',returnHome)
-    action('challenge',share)
+    action('challenge',()=>share(won?score:target))
  }
  choices.querySelector('button').focus({preventScroll:true})
 }
@@ -331,7 +352,7 @@ async function start(){
  menuText()
  try{
     if(!engine){
-      manifest??=fetch('./store.json?v=1c17d7243833').then(r=>r.json())
+      manifest??=fetch('./store.json?v=c43f218f9bed').then(r=>r.json())
       initializing??=createEngine(game,db.quality,progress,fail)
       const [instance,store]=await Promise.all([initializing,manifest])
       engine=instance
@@ -342,7 +363,8 @@ async function start(){
     engine.start(code,night,db)
     command=0;last=0
     progress('Your trolley is ready',100)
-    newHud()
+    wager=0
+    newHud(clerk())
     screen('game')
     ambient(true,true)
     game.focus({preventScroll:true})
@@ -371,8 +393,11 @@ async function tick(now){
        if(hud[0]===2||hud[0]===3||hud[0]===4)finish(hud)
     }
  }catch(e){fail(e)}
- finally{pendingFrame=false}
- schedule()
+ finally{
+    // A busy GPU may skip a frame. Keep requesting paint until the shift ends.
+    pendingFrame=false
+    schedule()
+ }
 }
 function controlsForMenu(){
  const parent=panel.open?panel:scene==='result'?$('choices'):$('menu')
@@ -380,6 +405,7 @@ function controlsForMenu(){
 }
 bindInput({
  driving:()=>scene==='game',paused:()=>scene==='pause',dialog:()=>panel.open,
+ retry:()=>{if(scene==='result'&&$('again'))start()},
  pause,resume,mute,restart:()=>{if(scene==='game'){ambient(false);start()}},
  confirm(){
    if(scene==='loading')return

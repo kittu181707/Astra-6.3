@@ -1,9 +1,9 @@
-import { open, featureBits } from './app.js?v=1c17d7243833'
-import { adapterRecord } from './adapter.js?v=1c17d7243833'
-import { executor } from './exec.js?v=1c17d7243833'
-import { assets } from './assets/index.js?v=1c17d7243833'
-import { marketBytes, lcm } from './market-format.js?v=1c17d7243833'
-import { prepareMaterials, PixelBudget } from './loading.js?v=1c17d7243833'
+import { open, featureBits } from './app.js?v=c43f218f9bed'
+import { adapterRecord } from './adapter.js?v=c43f218f9bed'
+import { executor } from './exec.js?v=c43f218f9bed'
+import { assets } from './assets/index.js?v=c43f218f9bed'
+import { marketBytes, lcm } from './market-format.js?v=c43f218f9bed'
+import { prepareMaterials, PixelBudget } from './loading.js?v=c43f218f9bed'
 
 const nextPaint = () => new Promise(resolve => requestAnimationFrame(resolve))
 export async function unpack(raw) {
@@ -24,7 +24,7 @@ export async function unpack(raw) {
 }
 
 async function market(signal){
-  const response=await fetch('./assets/bell.lcm?v=1c17d7243833',{signal})
+  const response=await fetch('./assets/bell.lcm?v=c43f218f9bed',{signal})
   if(!response.ok)throw Error('Could not download the store')
   return unpack(await response.arrayBuffer())
 }
@@ -64,7 +64,7 @@ export async function createEngine(canvas,quality,progress,failure){
   const budget=new PixelBudget()
   const physical=()=> {
     const scale=budget.scale
-    const cap=[920000,1710000,3140000][quality]
+    const cap=[1280*800,1920*1080,2560*1440][quality]
     const resolution=Math.min(devicePixelRatio, Math.sqrt(cap/(innerWidth*innerHeight)), device.limits.maxTextureDimension2D / Math.max(innerWidth,innerHeight))
     return [Math.max(32,Math.round(innerWidth*resolution*scale)), Math.max(32,Math.round(innerHeight*resolution*scale))]
   }
@@ -150,7 +150,7 @@ export async function createEngine(canvas,quality,progress,failure){
     await upload(app,parts,progress)
     parts=null
     // Skip the initial reflective material pass on the low-power preset too.
-    if(quality===0)wasm.new_shift(handle,1,1,0)
+    if(quality!==1)wasm.new_shift(handle,1,1,quality)
     progress('Warming the lamps…',70)
     // Ask the texture loader for its tickets before starting the countdown.
     await draw(performance.now())

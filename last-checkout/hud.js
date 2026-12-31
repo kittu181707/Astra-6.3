@@ -1,5 +1,5 @@
-import {inputKind} from './input-host.js?v=1c17d7243833'
-import {cue,soundState,audioLayout,announcement} from './soundscape.js?v=1c17d7243833'
+import {inputKind} from './input-host.js?v=c43f218f9bed'
+import {cue,soundState,audioLayout,announcement} from './soundscape.js?v=c43f218f9bed'
 
 const $=id=>document.getElementById(id)
 export const points=n=>Math.floor(n).toLocaleString('en-US')+' pts'
@@ -16,7 +16,11 @@ export function stock(store){
  ;({goods,zones,props}=store)
  audioLayout(store)
 }
-export function newHud(){
+let whispers=[]
+export function newHud(clerk){
+ // The till prints one fragment at a time. Keep the note in place even if a
+ // grab or an intercom message interrupts another announcement.
+ whispers=['Mara, I was a shopper too. — '+clerk,'I’ve worked here since 1978.','Scan the gold fruit to free me.','Please, Mara. The green lane.']
  lastCount=lastEvent=fade=0
  lastOrder=caption=''
  lastMap=-100
@@ -27,11 +31,10 @@ export function newHud(){
 }
 function product(id,done){
  let i=goods[id]
- const fruit=i.l>=16
- const art=fruit?'':'style="background-position:'+(i.l%4)*100/3+'% '+Math.floor(i.l/4)*100/3+'%"'
- const image=done?icon('check'):fruit?'<span>'+['🍎','🍊','🍍'][i.l-16]+'</span>':''
+ const art='style="background-position:'+(id%5)*25+'% '+Math.floor(id/5)*100/3+'%"'
+ const image=done?icon('check'):''
  const z=zones[i.dept]
- return '<li class="'+(done?'done':'')+'"><div class="product '+(fruit?'fruit':'')+'" '+art+'>'+image+'</div><div><b>'+i.name+'</b><small>'+(id===18?'Back of the store':z.code+' · '+z.name)+'</small><small class="clue">'+i.color+' · '+i.pack+'</small></div></li>'
+ return '<li class="'+(done?'done':'')+'"><div class="product" aria-hidden="true" '+art+'>'+image+'</div><div><b>'+i.name+'</b><small>'+(id===18?'Back of the store':z.code+' · '+z.name)+'</small><small class="clue">'+i.color+' · '+i.pack+'</small></div></li>'
 }
 function receipt(h,items,complete){
  const key=h[3]+' '+items.map(i=>i+'-'+h[36+i]).join('|')
@@ -42,6 +45,8 @@ function receipt(h,items,complete){
  set('tally',bagged.length+' / '+items.length)
  $('list').innerHTML=items.map(i=>product(i,h[36+i])).join('')
  $('paid').hidden=!complete
+ set('imprint',whispers[h[3]])
+ $('imprint').hidden=complete
 }
 // North-up plan. The white chevron is the steering direction and the little
 // cone follows the camera so panning cannot change movement.
@@ -111,7 +116,7 @@ function callout(h){
  const line={
   1:'Move closer to a product',
   2:'Not on your list',
-  4:'Checked out · +8 seconds',
+  4:'List '+(d+1)+' printed · +8s',
   7:'Watch the shelves',
   8:'',
   9:'Boost',
@@ -122,7 +127,7 @@ function callout(h){
  }
  if(m===3){
    const name=d===18?'Golden pineapple':goods[d].name
-   caption=name+'  +'+(h[19]*150+(h[8]>7?75:0))
+   caption=d===18?'Golden pineapple · Get out!':name+'  +'+(h[19]*150+(h[8]>7?75:0))
  }else caption=line[m]||''
  fade=h[2]+(m===10?.81:1.58)
  cue(m,h)
@@ -140,7 +145,10 @@ function directions(h){
  set('way-name',lane?'Checkout':item.name)
  let key=inputKind()==='touch'?'Tap':inputKind()==='pad'?'A':'E'
  const near=h[16]
- if(near<19&&!lane)markup('prompt','<kbd>'+key+'</kbd> Grab '+goods[near].name)
+ if(near<19&&!lane){
+   const onList=h.subarray(32,32+h[30]).includes(near)
+   markup('prompt',onList?'<kbd>'+key+'</kbd> Grab '+goods[near].name:'<span class="extra">'+goods[near].name+' · Off list</span>')
+ }
  else if(lane&&range<7.2)markup('prompt','Cross the green line')
  else markup('prompt','')
 }
@@ -149,7 +157,7 @@ function guide(h,complete,threat){
  const grab=mobile?'Tap the hand':pad?'Press A':'Press E or click'
  const move=mobile?'Push the stick to drive':pad?'RT to drive · Left stick to steer':'WASD / arrows to drive'
  const slide=mobile?'the skid button':pad?'B':'Shift or right click'
- const lamp=mobile?'Tap ⚡':pad?'Press X':'Press F'
+ const lamp=mobile?'Tap the bolt':pad?'Press X':'Press F'
  if(h[0]===0||t<1.8)return move+' · '+grab.toLowerCase()+' to grab'
  if(threat&&h[9]>.99)return lamp+' to stun the clerk'
  if(complete)return 'Follow the arrow to the green checkout lane'
@@ -195,6 +203,17 @@ export function display(h,now){
  meter('battery',h[9])
  set('flash-hint',h[9]>.999?inputKind()==='pad'?'X':inputKind()==='touch'?'Ready':'F':Math.ceil((1-h[9])/.083)+'s')
  $('danger').hidden=!threat
+ if(threat){
+    const bearing=yawAngle(h[12]-h[4],h[13]-h[5])-h[7]
+    const angle=Math.atan2(Math.sin(bearing),Math.cos(bearing))
+    const side=Math.abs(angle)>2.35?'behind':Math.abs(angle)<.78?'ahead':angle<0?'left':'right'
+    $('bearing').style.transform='rotate('+(angle-Math.PI/2)+'rad)'
+    set('warning','Clerk '+side+' · '+Math.ceil(threat)+' m')
+    $('edge').style.setProperty('--ex',Math.round(50+50*Math.sin(bearing))+'%')
+    $('edge').style.setProperty('--ey',Math.round(50-50*Math.cos(bearing))+'%')
+ }
+ $('edge').classList.toggle('hunt',!!threat)
+ $('plan').classList.toggle('blackout',h[28]>0)
  $('zap').disabled=h[9]<.999
  $('edge').style.opacity=Math.min(1,(threat?Math.max(.3,1-distance/11):0)+h[15]*2)
  set('tips',guide(h,complete,threat))

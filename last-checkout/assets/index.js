@@ -61,7 +61,7 @@ export function assets(push, memory, device, requestFile = globalThis.fetch.bind
   function get(ticket, url, options) {
     const controller = new AbortController()
     running.set(ticket, controller)
-    return requestFile('./assets/' + url + '?v=1c17d7243833', { ...options && JSON.parse(options), signal: controller.signal })
+    return requestFile('./assets/' + url + '?v=c43f218f9bed', { ...options && JSON.parse(options), signal: controller.signal })
   }
   // file: the bytes of the picture, or nothing when the url has it. r188 applies the color profile of a picture inside a file.
   async function image(ticket, premultiplyCode, orientation, url, options, file) {
