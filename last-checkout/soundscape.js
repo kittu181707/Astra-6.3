@@ -82,7 +82,7 @@ function bed(id,buffer,options={}){
  return l
 }
 async function load(name){
- const response=await fetch('./assets/'+name+'.mp3?v=cfac72840cfc')
+ const response=await fetch('./assets/'+name+'.mp3?v=5b4d58cac5f9')
  if(!response.ok)throw Error('Missing '+name)
  const buf=await ctx.decodeAudioData(await response.arrayBuffer())
  if(ctx.state==='closed')return

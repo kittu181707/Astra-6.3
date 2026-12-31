@@ -1,7 +1,7 @@
-import { open, featureBits } from './app.js?v=cfac72840cfc'
-import { adapterRecord } from './adapter.js?v=cfac72840cfc'
-import { executor } from './exec.js?v=cfac72840cfc'
-import { assets } from './assets/index.js?v=cfac72840cfc'
+import { open, featureBits } from './app.js?v=5b4d58cac5f9'
+import { adapterRecord } from './adapter.js?v=5b4d58cac5f9'
+import { executor } from './exec.js?v=5b4d58cac5f9'
+import { assets } from './assets/index.js?v=5b4d58cac5f9'
 
 const nextPaint = () => new Promise(resolve => requestAnimationFrame(resolve))
 const maxBytes = 32 * 1024 * 1024
@@ -28,7 +28,7 @@ export async function unpack(raw) {
 }
 
 async function upload(app,progress){
-  const response=await fetch('./assets/bell.lcm?v=cfac72840cfc')
+  const response=await fetch('./assets/bell.lcm?v=5b4d58cac5f9')
   if(!response.ok)throw Error('Could not download the store')
   const parts=await unpack(await response.arrayBuffer())
   const bytes=Math.max(...parts.map(part=>part.src.byteLength))

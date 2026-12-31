@@ -3,7 +3,7 @@
 // A browser shows no backend, no driver, no device id and no memory, and can hide the other texts, so they are empty or
 // 0 then.
 // adapterRecord in host/blood/main.blood is the same for the native host.
-import { real, textWords } from './input.js?v=cfac72840cfc'
+import { real, textWords } from './input.js?v=5b4d58cac5f9'
 
 export const LIMITS = ['maxTextureDimension1D', 'maxTextureDimension2D', 'maxTextureDimension3D', 'maxTextureArrayLayers',
   'maxBufferSize', 'maxUniformBufferBindingSize', 'maxStorageBufferBindingSize', 'maxComputeWorkgroupStorageSize',
