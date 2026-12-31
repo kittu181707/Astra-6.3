@@ -11,6 +11,12 @@ fn lcPower(p: vec3f, time: vec4f) -> f32 {
 fn lcRepeat(t: f32, span: f32) -> f32 {
     return abs(fract(t/span+0.5)-0.5)*span;
 }
+// Lightning on the station glass. One rolling swell per storm, no strobe.
+fn lcSkyPulse(tick: vec4f) -> f32 {
+    let t = max(.0,tick.x-3.1);
+    let dt = fract((t-13.5)/33.7)*33.7;
+    return smoothstep(.0,.126,dt)*exp(-1.94*dt)*tick.w;
+}
 fn lcBeam(p: vec3f, beam: vec4f) -> f32 {
     let f = vec2f(sin(beam.z),-cos(beam.z));
     let d = p.xz - beam.xy;
@@ -31,33 +37,21 @@ fn lcWindow(p: vec3f) -> f32 {
     return arch * smoothstep(3.55,3.84,y) * (0.20 + 0.80*grid);
 }
 
-// A few isolated pools of light instead of a uniform ambient term.
-// Each department can shut down independently of emergency illumination.
 fn lcPool(p: vec2f, center: vec2f, falloff: vec2f) -> f32 {
     let delta = (p-center)*falloff;
     return exp(-dot(delta,delta));
 }
-fn lcSpill(p: vec3f, power: f32) -> vec3f {
-    let xz = p.xz;
-    let amber = lcPool(xz, vec2f(-17.7,13.),vec2f(.268,.194))
-        + .67*lcPool(xz,vec2f(-2.1,13.05),vec2f(.39,.57));
-    let ice = lcPool(xz,vec2f(18.55,12.5),vec2f(.26,.127))
-        + lcPool(xz,vec2f(18.51,-3.),vec2f(.34,.29));
-    let exit = lcPool(xz,vec2f(.0,26.7),vec2f(.18,.245));
-    let arc = lcPool(xz,vec2f(9.5,8.7),vec2f(.222,.26))
-        + lcPool(xz,vec2f(-7.1,-13.1),vec2f(.18,.21))
-        + lcPool(xz,vec2f(2.9,-22.7),vec2f(.21,.24));
-    let red = lcPool(vec2f(abs(p.x),p.z),vec2f(11.1,18.4),vec2f(.34,.33))
-        + lcPool(vec2f(abs(p.x),lcRepeat(p.z+.85,15.75)),vec2f(11.1,0.),vec2f(.35,.32));
-    let cold = vec3f(.046,.21,.31)*arc + vec3f(.133,.42,.58)*ice;
-    let bulb = vec3f(.75,.265,.074)*amber + cold;
-    return (power*bulb + vec3f(.27,.009,.002)*red+vec3f(.014,.216,.186)*exit) * (1.-smoothstep(2.45,6.8,p.y));
+// Red battery lamps and the beacon have a separate circuit.
+fn lcEmergency(p: vec3f) -> vec3f {
+    let dz = min(min(abs(p.z-18.4),abs(p.z-6.8)),min(abs(p.z+9.25),abs(p.z+24.1)));
+    let d = vec3f(abs(p.x)-11.06,p.y-4.09,dz);
+    return vec3f(.38,.022,.007)*exp(-.125*dot(d,d));
 }
 fn lcHaze(p: vec3f, eye: vec3f, source: vec3f, fx: vec4f) -> vec3f {
     let d = distance(p,eye);
     let height = smoothstep(0.0,8.4,p.y);
-    let gloom = vec3f(.011,.026,.043) * (.34+.66*fx.x) * (1.-.49*height);
-    let fog = 1.0-exp(-0.009*d-0.00087*d*d);
+    let gloom = vec3f(.014,.031,.047) * (.34+.66*fx.x) * (1.-.34*height);
+    let fog = 1.0-exp(-0.0088*d-0.00067*d*d);
     let streak = vec3f(.092,.216,.31)*fx.z+vec3f(1.2,.69,.28)*fx.w;
     return mix(source,gloom,fog)+streak;
 }

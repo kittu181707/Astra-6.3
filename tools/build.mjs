@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { resolve, join, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
+import {version} from './version.mjs'
 import { layout } from './layout.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -42,7 +43,10 @@ function host(){
     .replace('memory: wasm.memory, stress,','memory: wasm.memory, stress, wasm, handle: app,')
     .replace("WebAssembly.compileStreaming(fetch('./app.wasm'))","fetch('./app.wasm').then(r => { if (!r.ok) throw Error('Engine download failed'); return r.arrayBuffer() }).then(b => WebAssembly.compile(b))"))
   write(join(out,'engine-license.txt'),txt('LICENSE')+'\n'+txt('src/core/LICENSE-three')+'\n'+code('art/blood-license.txt'))
-  if (!probe) cpSync('public',out,{recursive:true})
+  if (!probe) {
+    cpSync('public',out,{recursive:true})
+    version(out)
+  }
   else if (plate) {
     copy('tools/plate.html',join(out,'index.html'))
     copy('public/store.json',join(out,'store.json'))

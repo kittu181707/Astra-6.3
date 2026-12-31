@@ -128,7 +128,7 @@ export async function createEngine(canvas,quality,progress,failure){
     while(pending>0){
       if(problem)throw problem
       if(performance.now()>until)throw Error('The store textures took too long to load')
-      progress('Focusing the lenses…',72+Math.min(loaded,4)*4)
+      progress('Focusing the lenses…',72+Math.min(loaded,5)*3.2)
       await nextPaint()
     }
     progress('Unlocking checkout…',94)

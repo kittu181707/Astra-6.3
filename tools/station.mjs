@@ -1,3 +1,4 @@
+import {tubes,active} from './irradiance.mjs'
 import {data} from './layout.mjs'
 import {pi,tau,sides,range,rnd,rand,pick,zero,add,mul,sub,unit,cross,pose,point,compose,current,group,at,rod,cyl,quad,ground,face,box,oval,pipe,ring,vert,tri,tint,dim,uvRegion} from './geometry.mjs'
 
@@ -147,7 +148,8 @@ function pendants(){
          box([j*w*.5,-.038,0],[.079,.15,.45],iron)
        }
        box([0,.0,0],[w,.125,.46],iron)
-       const lit=rnd()>.74 && j!==8
+       const lit=active(i,j)
+       if(lit)tubes.push([x,y,z,i%2===0,w])
        for(const j of sides)rod([-w/2,-.093,.115*j],[w/2,-.093,.115*j],.052,lit?tint(i>0?'#94b5c5':'#aeb2ae',34):dim(trim,.51),8,false)
        if(lit)halo([0,-.14,.03],[w*1.72,.91],i>0?'#304057':'#6e512a')
      },rand(-.024,.024),rand(-.037,.037))
@@ -259,7 +261,7 @@ export function buildStation(){
    const zone=data.zones[i],x=zone.x
    suspend(i,x,i%3===1?4.46:3.89,i<6?4.0:-12.21,i%3===1?5.9:4.73,-x*.015,13.3)
  }
- suspend(9,0,4.24,24.85,5.78,0,12.1)
+ suspend(9,0,4.776,26.98,5.78,0,12.1)
  for(let d of sides)sign(11,d*10.36,5.51,-29.27,10.24,2.18,iron,false)
  sign(12,0,4.39,-29.01,8.44,1.85,iron,false)
  for(let j=0;j<2;j++){

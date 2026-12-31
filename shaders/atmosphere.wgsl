@@ -26,7 +26,7 @@ fn lcAtmosphere(p: vec3f, eye: vec3f, lamp: vec4f, time: vec4f, clerk: vec4f) ->
         scatter += exp(-cone*2.1)*smoothstep(-.02,.26,along)/(1.+along*along*.29);
         shaft += lcWindow(q)*smoothstep(.0,3.1,q.y)*(1.-smoothstep(-5.,5.,q.x));
     }
-    let shafts = shaft*(.0028+.0022*power)*stepSize+.55*backlight;
-    let spill = scatter*.104*stepSize*(1.+lamp.w);
+    let shafts = shaft*(.0045+.0031*power+.026*lcSkyPulse(time))*stepSize+.51*backlight;
+    let spill = scatter*.074*stepSize*(1.+lamp.w);
     return vec4f(power,glow,shafts,spill);
 }

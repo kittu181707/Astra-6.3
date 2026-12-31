@@ -24,15 +24,25 @@ const signs=[...data.zones.map((z,i)=>[z.name.toUpperCase(),[red,green,'#143e67'
  ['FRESH DAILY',ochre,''],['LAST CALL',navy,''],['HALF PRICE',red,'½'],['COLD STORAGE',navy,''],['SALE',red,'★'],['STAFF ONLY',navy,''],['MIND THE GAP',ochre,''],
  ['OPEN 24 HOURS','#31524a',''],['LANE 01',green,'↓'],['PRICES',red,''],['POSTERS',navy,'']]
 function sign([label,bg,num],i){
- const cream=ivory,old=i===0||i===11||i===12||i===13
+ const cream=ivory,old=i<2||i===6||i===11||i===12||i===13
  const serif=old?'Georgia':'Arial'
- let s=rect(0,0,768,168,bg)+rect(9,9,750,150,'none',cream,4,9)
+ let s=rect(0,0,768,168,bg)+rect(9,9,750,150,'none','#dfbd7e',3,10)+rect(16,16,736,136,'none',cream,1.5,8)
  if(num){
-   s+=rect(21,20,143,128,cream,'none',0,4)+text(92,122,104,bg,num)
- }else{s+=rect(17,16,734,136,'none',cream,2,6)}
- let fs=Math.min(96,(num?685:896)/(label.length+.15))
- s+=text(num?462:384,87+fs*.33,fs,cream,label,900,serif,'letter-spacing="2"')
- for(const x of [27,741]) for(const y of [26,142])s+=circle(x,y,4,'#c6aa76','#483322',1)
+   s+=rect(23,22,130,124,cream,'none',0,7)
+   if(num==='↓')s+='<path fill="'+bg+'" d="M77 40h22v49l19-19 14 15-44 45-45-45 15-15 19 19z"/>'
+   else s+=text(88,116,num==='★'?79:83,bg,num,800,'Georgia')
+   s+=rect(162,31,2,105,cream)
+ }
+ const max=num?547:682
+ const width=Array.from(label).reduce((t,k)=>t+(k==='I'?.389:k===' '?.34:k==='W'||k==='M'?1.14:.831),.0)
+ let fs=Math.min(94,(max-2*label.length)/width)
+ if(i===9)fs=74
+ const offset=num?453:384
+ s+=text(offset+1,86+fs*.358,fs,'#2d1c13',label,700,serif,'letter-spacing="2"')
+ s+=text(offset,83+fs*.348,fs,cream,label,700,serif,'letter-spacing="2"')
+ for(const x of [30,738])for(const y of [29,139]){
+   s+=circle(x,y,4,'#b19768','#483322',1.3)+circle(x-1.1,y-1.1,1.2,'#fceac7')
+ }
  if(i===22) s=range(8,j=>rect(j*96,0,96,168,j%2?'#f8d14e':'#f9e8cd')+rect(j*96,0,96,36,'#a72615')+text(j*96+48,25,17,'#ffffff','SAVE 35%')+text(j*96+48,94,34,'#131615',(j%4+1)+'.'+(j%3+5)+'9')+range(16,m=>rect(j*96+6+m*5,118,1+m*j%4,35,'#211718')))
  if(i===23)s=range(4,j=>{
    const ac=[red,green,navy,'#ddab47'][j],x=j*192
@@ -64,7 +74,47 @@ list.push({left:0,top:1536,input:face})
 list.push({left:512,top:1536,input:clock()})
 signs.forEach((s,i)=>list.push({left:1024+768*(i%4),top:1024+Math.floor(i/4)*168,input:sign(s,i)}))
 list.push({left:1040,top:2032,input:svg(72,16,rect(0,0,72,16,'#ffffff'))})
-await sharp({create:{width:4096,height:2048,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(list).webp({quality:93,smartSubsample:true,effort:5}).toFile(dest+'stock.webp')
+// Printed display adverts and the exterior behind the double doors.
+await cell('lc-posters.png',0,2048,1024)
+list.push({left:1024,top:2048,input:await raw('lc-rain.png').resize(2048,1024).png().toBuffer()})
+// Keep stitched patches, paper ephemera, and small imperfection masks in the
+// last quarter. A single atlas binding is shared even on a changing-room sign.
+const push=(x,y,input)=>list.push({left:3072+x,top:2048+y,input})
+const brass='#f6c86f'
+const bell=(x,y,s=1)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+
+   '<path fill="'+brass+'" stroke="#392419" stroke-width="3" d="M-14-68H14V-54Q50-47 54-2L61 13H-61L-54-2Q-50-47-14-54Z"/>'+
+   '<path stroke="#fff8d9" fill="none" stroke-width="7" d="M-36-13Q-33-36-14-39"/>'+
+   rect(-69,18,138,11,brass,'#392419',2,5)+circle(0,-65,12,brass,'#392419',3)+'</g>'
+push(0,0,svg(512,512,
+  rect(0,0,512,512,'#3b241b')+rect(6,6,500,500,red,brass,6,21)+rect(16,16,480,480,'none',ivory,2,15)+
+  text(256,68,34,ivory,'N I G H T   S H I F T',800)+text(256,175,111,ivory,'BELL’S',800,'Georgia')+
+  range(38,j=>'<g transform="rotate('+j*360/38+' 256 295)">'+rect(254,197,4,31,brass)+'</g>')+
+  circle(256,295,82,green,brass,7)+bell(256,313,.9)+
+  text(256,451,46,ivory,'M A R K E T',800,'Georgia')+text(256,483,21,brass,'EST.  1913')))
+let print=rect(0,0,512,512,'#f7eace')+rect(14,14,484,484,'none',navy,4)
+print+=text(256,61,35,red,'STAFF NOTICE',800,'Georgia')+rect(26,79,460,6,navy)
+print+=text(256,135,42,navy,'THE NIGHT CLERK',900)
+print+=rect(34,150,444,68,navy)+text(256,197,40,ivory,'IS STILL ON DUTY',800)
+print+=text(256,269,30,navy,'KEEP THE LIGHTS ON',800)+text(256,305,23,navy,'Return your cart before midnight.',600)
+print+=rect(64,329,384,2,navy)+bell(253,409,.74)+text(256,473,27,navy,'BELL’S MARKET',900,'Georgia')
+push(512,0,svg(512,512,print))
+// Paintable masks. White ink on transparent film, with a streak from each finger.
+const daub=(x,y,rx,ry,angle,a=1)=>'<ellipse fill="white" opacity="'+a+'" cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" transform="rotate('+angle+' '+x+' '+y+')"/>'
+let hand=daub(248,248,94,81,37)+daub(241,286,60,80,51)
+for(const [x,y,rx,ry,a]of [[124,220,21,63,-40],[172,113,17,78,-14],[227,88,17,83,-3],[281,93,19,80,6],[344,148,17,65,22]]){
+ hand+=daub(x,y,rx,ry,a)+daub(x-2,y-ry+7,rx+3,17,a,.95)
+}
+for(let i=0;i<53;i++)hand+=daub(166+((i*77)%163),323+(i*128)%48,1+(i%7),29+(i*132)%106,6+(i%5),.11+(i%9)/21)
+push(0,512,svg(512,512,hand))
+let dots=rect(0,0,512,512,'#859e97')
+for(let i=0;i<96;i++)dots+=rect(0,Math.round(i*5.333),512,1,'#576662')
+for(let i=0;i<96;i++)dots+=rect(Math.round(i*5.333),0,1,512,'#9eb9b1')
+for(let i=0;i<64;i++)dots+=rect(0,Math.round(i*8),512,1,'#687f7d')
+push(512,512,svg(512,512,dots))
+// Compose at native artwork resolution. Keep the upload below 32 MiB of
+// decoded RGBA; larger atlases can silently sample the black fallback.
+const layer=await sharp({create:{width:4096,height:3072,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(list).png({compressionLevel:1}).toBuffer()
+await sharp(layer).resize(3328,2496,{kernel:'lanczos3'}).webp({quality:94,smartSubsample:true,effort:5}).toFile(dest+'stock.webp')
 await raw('lc-labels.png').resize(512,512).webp({quality:88}).toFile(dest+'labels.webp')
 await raw('lc-terrazzo_tiles-Diffuse.jpg').resize(1536,1536).modulate({saturation:0.47,brightness:1.10}).webp({quality:88}).toFile(dest+'terrazzo.webp')
 const n=1024

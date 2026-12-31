@@ -1,4 +1,4 @@
-fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, grit: vec4f, shadow: vec4f, fx: vec4f, lamp: vec4f, clerk: vec4f) -> vec3f {
+fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, radiance: vec3f, grit: vec4f, shadow: vec4f, fx: vec4f, lamp: vec4f, clerk: vec4f, tick: vec4f) -> vec3f {
     let k = i32(ink.w+0.5);
     if (k==15 && art.a < 0.39) { discard; }
     let v = normalize(eye-p);
@@ -12,12 +12,13 @@ fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, grit: vec4f
     let flare = lcWindow(p)*shade;
     let power = fx.x;
     let torch = normalize(vec3f(lamp.x,.96,lamp.y)-p);
-    let light = lcSpill(p,power);
-    let spill = light*(.56+.47*n.y);
-    let ambient = mix(vec3f(.0011,.0034,.0056),vec3f(.016,.034,.047),power);
+    let light = radiance*(1.07*power) + (1.-power)*lcEmergency(p);
+    let spill = light;
+    let ambient = mix(vec3f(.0011,.0034,.0056),vec3f(.045,.073,.103),power);
     let indirect = ambient*(.48+.48*n.y)+spill;
     let side = max(dot(n,moon),0.);
-    let sky = vec3f(.072,.149,.234)*((.13+.87*power)*max(n.y,0.)*.26+flare*(side+.04));
+    let flash = lcSkyPulse(tick);
+    let sky = vec3f(.114,.243,.367)*((.13+.87*power)*max(n.y,0.)*.31+flare*(side+.04)+flash*(.53+2.06*flare));
     let headlights = vec3f(1.,.51,.188)*fx.y*(.06+max(dot(n,torch),.0))*2.42;
     let reflected = reflect(-v,n);
     let cold = smoothstep(-.07,.39,reflected.y);
@@ -42,31 +43,60 @@ fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, grit: vec4f
     let crown = max(0.,dot(n,normalize(vec3f(-.57,.82,.17))));
     let bounce = max(0.,dot(n,normalize(vec3f(.84,.51,-.41))));
     let key = vec3f(.61,.312,.14)*crown*crown+vec3f(.058,.256,.36)*bounce*bounce;
-    let actor = inCart*(key+vec3f(.049,.043,.037));
+    let actor = inCart*(key+vec3f(.089,.081,.072));
     let copper = k==2 || k==3;
     let albedo = pow(max(vec3f(.0),base),vec3f(2.16));
     var color = albedo*(indirect+sky+headlights+actor+glow);
+    let viewHalf = normalize(vec3f(-.39,.87,.38)+v);
+    if(k==35){
+        // Waxed orchard skin. A small clear lobe over warmer subsurface light.
+        let s = max(.0,dot(viewHalf,n));
+        let freckle = smoothstep(.939,.989,lcHash(floor(p.xz*245.+p.y*197.)));
+        let mottled = .73+.46*grit.b+.31*freckle;
+        let trans = pow(max(.0,dot(-v,moon)),3.)*(.14+rim);
+        color = color*mottled+base*(vec3f(.15,.12,.041)*power+.072*trans+.052*fx.y);
+        color += (.068*pow(s,11.)+.36*pow(s,67.)+.072*rim)*(vec3f(.051,.073,.091)+light+.27*headlights);
+    }
+    if(k==36){
+        let crust = smoothstep(.153,.62,grit.b*.75+lcHash(floor(p.xy*211.+p.z*170.))*.22);
+        color = (color+albedo*vec3f(.27,.138,.052)*power)*(.53+.61*crust)+power*.025*crust;
+    }
+    if(k==37){
+        let age = clamp(.45+grit.b,.51,1.);
+        color = (color+albedo*(.096*power+.012))*age + light*.093*rim;
+    }
+    if(k==38){
+        // Exterior plate lies behind three-dimensional bars and door handles.
+        let speed = tick.x*tick.w;
+        let pane = p.xy*vec2f(87.,8.6);
+        let cell = lcHash(vec2f(floor(pane.x),.41));
+        let streak = fract(pane.y+cell*7.+speed*(.32+cell*2.3));
+        let rivulet = pow(1.-abs(fract(pane.x+n.y*.22)-.5),14.)*smoothstep(.71,.91,cell)*pow(streak,5.);
+        let outside = vec3f(.019,.036,.055)+albedo*(1.15+1.57*flash);
+        color = outside+vec3f(.12,.275,.38)*(rivulet+.31*flash)+.068*headlights;
+    }
     if(k==4 || k==1) {
         color += (0.35+grit.b)*vec3f(.166,.104,.059)*polish;
     }
     if (copper) {
-        let shine = vec3f(.022,.068,.089)*cold+(light+vec3f(.065,.123,.152))*(.6*rim+1.9*bar);
-        color = color*.31+base*shine*(.105+.4*power+.34*inCart)+base*(gloss*.17+polish*1.15);
+        let shine = vec3f(.022,.068,.089)*cold+(min(light,vec3f(.9))+vec3f(.165,.23,.287))*(.6*rim+1.9*bar);
+        color = color*.55+base*shine*(.105+.54*power+.42*inCart)+base*(gloss*.17+polish*1.15);
     } else if (k==6 || k==20) {
         let grime = .39+grit.b*.84;
-        color = vec3f(.069,.151,.237)*grime*(.19+.81*art.rgb)*select(.58,1.,p.x< -20.);
+        color = vec3f(.117,.268,.38)*grime*(.33+.67*art.rgb)*select(.71,1.,p.x< -20.)*(1.+flash*3.45);
+        color += vec3f(.008,.018,.032)*smoothstep(4.,9.,p.y);
     } else if (k==8 || k==9 || k==7) {
-        let disabled = p.y>4.45 || (p.y>3.5 && abs(p.z)>8.5);
+        let disabled = p.y>4.45;
         let tube = select(1.3,.013,disabled);
         color = albedo*(.002+power*select(tube,1.69,k==8))+.16*headlights;
     } else if (k==10 || k==11 || k==19 || k==21 || k==22 || k==25) {
         var strength = select(1.24,6.5,k==25 || k==22);
-        if (k==19 && p.y>3.7) { strength = .33; }
-        if (k==11 && p.y<.1) { strength = .114; }
+        if (k==19 && p.y>3.7) { strength = .57; }
+        if (k==11 && p.y<.1) { strength = .47*(.41+.91*grit.b); }
         if (k==21) { strength = .087; }
         color = albedo*strength;
     } else if (k==34) {
-        color = albedo * (2.34*power+.006);
+        color = albedo * (2.78*power+.006);
     } else if (k==16) {
         color += base*(.45+1.9*rim);
     } else if (k==26) {
@@ -77,8 +107,16 @@ fn lcCoat(p: vec3f, geom: vec3f, eye: vec3f, ink: vec4f, art: vec4f, grit: vec4f
     } else {
         color += vec3f(.009,.032,.046)*cold*(.14*rim+.08*max(0.,n.y))*(.13+power)+light*gloss*.4;
     }
+    if(k==41){
+        color = albedo*(.001+2.42*power);
+    }
     if (k==4 || k==27) {
-        color += albedo*select(.021,.146,k==27)*(.02+.98*power);
+        color += albedo*select(.023,.162,k==27)*(.02+.98*power);
+        if(k==4 && p.y<2.48 && p.y>.09 && abs(p.z)<22. && abs(p.x)>4.){
+            let clearance = fract((p.y-.16)/.46);
+            let contact = .46+.54*smoothstep(.027,.241,clearance);
+            color *= contact*(1.-.31*smoothstep(.69,.99,clearance));
+        }
     }
     // A narrow cold edge holds the silhouette separately from the stock behind it.
     let edge = vec3f(.039,.145,.194)*(rim+.11*max(0.,n.y))*body;

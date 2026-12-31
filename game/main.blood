@@ -26,7 +26,7 @@ pub fn start(width: f64, height: f64) -> App {
     App { scene,camera,renderer,look,pipeline,cart,clerk,parts: [],run: shift(1,1),aspect,quality: 1,motion: 1.0 }
 }
 pub fn load(mut a: App, role: u64, id: u64, n: u64, elems: u64, instances: u64, data: [f32]) {
-    let material = if role == 1 { a.look.stone } else if role == 2 || role == 15 { a.look.motes } else if role == 4 || (role >= 7 && role <= 9) { a.look.fabric } else { a.look.paint }
+    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 2 || role == 15 { a.look.motes } else if role == 4 || (role >= 7 && role <= 9) { a.look.fabric } else { a.look.paint }
     let obj = model(data,n,elems,instances,material)
     if role >= 3 && role <= 6 {
         a.cart.add(obj)

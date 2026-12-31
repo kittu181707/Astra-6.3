@@ -1,11 +1,15 @@
-fn lcPolish(p: vec3f, eye: vec3f, tile: vec4f, micro: vec4f, mask: vec4f, fx: vec4f, mirror: vec3f, lamp: vec4f, clerk: vec4f) -> vec3f {
+fn lcPolish(p: vec3f, eye: vec3f, tile: vec4f, micro: vec4f, mask: vec4f, lightData: vec4f, axisData: vec4f, fx: vec4f, mirror: vec3f, lamp: vec4f, clerk: vec4f, tick: vec4f) -> vec3f {
     let v = normalize(eye-p);
-    let n = normalize(vec3f((micro.r-0.5)*0.18,1.0,(micro.g-0.5)*0.18));
+    let n = normalize(vec3f((micro.r-0.5)*0.11,1.0,(micro.g-0.5)*0.11));
     let wet = smoothstep(0.37,0.67,micro.b);
     let fresnel = pow(1.0-clamp(dot(n,v),0.,1.),4.1);
-    let silver = (.046+.205*wet)+fresnel*.486;
+    let silver = (.063+.151*wet)+fresnel*.428;
     let spot = vec3f(1.,.5,.175)*fx.y;
-    let c = smoothstep(10.,18.,p.x);
+    let moment = (axisData.rgb-.5)*2.;
+    let concentration = min(length(moment),1.);
+    let incident = 4.*lightData.rgb*lightData.rgb;
+    let reflected = reflect(-v,n);
+    let highlight = max(0.,dot(reflected,moment)/max(.01,concentration));
     var base = pow(tile.rgb,vec3f(2.12))*(0.84+micro.b*0.26);
     let around = abs(length((p.xz-vec2f(0.,12.95))*vec2f(.78,1.0))-3.72);
     let lanes = min(abs(abs(p.x)-9.28),abs(p.z+9.18));
@@ -17,8 +21,9 @@ fn lcPolish(p: vec3f, eye: vec3f, tile: vec4f, micro: vec4f, mask: vec4f, fx: ve
     base *= 1.-0.19*marks;
     let seams = min(lcRepeat(p.x,1.7123),lcRepeat(p.z,1.7123));
     base *= .75+.25*smoothstep(.004,.013,seams);
-    let local = lcSpill(p,fx.x)*.4+vec3f(.015,.041,.063)*fx.x;
-    let sun = mask.r*(.25+.75*fx.x)*vec3f(.082,.211,.32);
+    let local = incident*(.35+.49*max(0.,moment.y))*fx.x+vec3f(.028,.057,.077)*fx.x;
+    let gloss = incident * fx.x * concentration * (.175+.34*wet)*pow(highlight,21.+33.*wet);
+    let sun = mask.r*(.25+.75*fx.x+2.45*lcSkyPulse(tick))*vec3f(.19,.421,.62);
     let reflection = min(mirror,vec3f(1.1));
     let nearLamp = p.xz-lamp.xy;
     let fwd = vec2f(sin(lamp.z),-cos(lamp.z));
@@ -39,6 +44,6 @@ fn lcPolish(p: vec3f, eye: vec3f, tile: vec4f, micro: vec4f, mask: vec4f, fx: ve
     let surface = base*(local+sun+vec3f(.002,.006,.009)+spot*1.22+vec3f(.043,.136,.18)*bleed*(.5+.5*frost));
     let steel = max(dot(reflect(-v,n),vec3f(-0.888,0.409,-0.213)),0.);
     let beam = pow(steel,96.)*sun*1.8;
-    let ground = (mix(surface,reflection,silver)+spot*(.017+.074*wet)+beam)*mask.g*wheelShade*shade;
+    let ground = (mix(surface,reflection,silver)+spot*(.017+.074*wet)+beam+gloss)*mask.g*wheelShade*shade;
     return lcHaze(p,eye,ground,fx);
 }

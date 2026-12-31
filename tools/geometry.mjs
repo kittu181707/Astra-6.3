@@ -27,10 +27,12 @@ export function uv(tex){
  if(typeof tex==='number') r=[(tex%4)*256,Math.floor(tex/4)*256,256,256]
  else if(tex.startsWith('s:')){
    let n=Number(tex.slice(2));r=[1024+(n%4)*768,1024+Math.floor(n/4)*168,768,168]
- }else r=({flat:[1046,2037,52,7],suit:[1024,0,1024,1024],plaster:[2048,0,1024,1024],wood:[3072,0,512,512],iron:[3584,0,512,512],tile:[3072,512,512,512],grain:[3584,512,512,512],hair:[0,1024,512,512],shoe:[512,1024,512,512],skin:[0,1536,512,512],clock:[512,1536,512,512]})[tex]
+ }else r=({flat:[1046,2037,52,7],suit:[1024,0,1024,1024],plaster:[2048,0,1024,1024],wood:[3072,0,512,512],iron:[3584,0,512,512],tile:[3072,512,512,512],grain:[3584,512,512,512],hair:[0,1024,512,512],shoe:[512,1024,512,512],skin:[0,1536,512,512],clock:[512,1536,512,512],
+ bell:[0,2048,512,512],orchard:[512,2048,512,512],polar:[0,2560,512,512],baked:[512,2560,512,512],
+ night:[1024,2048,2048,1024],badge:[3072,2048,512,512],notice:[3584,2048,512,512],mark:[3072,2560,512,512],weave:[3584,2560,512,512]})[tex]
  assert(r,'unknown atlas region '+tex)
  let inset=['shoe','hair','skin','suit'].includes(tex)?0.5:tex==='flat'?1:3
- return cache[tex]=[(r[0]+inset)/4096,(r[1]+inset)/2048,(r[2]-2*inset)/4096,(r[3]-2*inset)/2048]
+ return cache[tex]=[(r[0]+inset)/4096,(r[1]+inset)/3072,(r[2]-2*inset)/4096,(r[3]-2*inset)/3072]
 }
 export const uvRegion=(key,u,v,w,h)=>{let [x,y,a,b]=uv(key);return [x+a*u,y+b*v,a*w,b*h]}
 const surface=m=>typeof m==='string'?tint(m):m

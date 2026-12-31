@@ -28,11 +28,12 @@ try {
       file, Uint8Array.from(atob(raw), c => c.charCodeAt(0))
     ]))
     window.fetch = async file => {
+      file = file.split('?')[0]
       if (!bytes.has(file)) throw Error('Unexpected input ' + file)
       return new Response(bytes.get(file))
     }
     // Scope the test hooks to an in-memory copy, off the production page.
-    const inspect = '\nexport function inspect(){return {ctx,world,loops,buffers,position,speak,sample,tone,rush,blocked,clips}}'
+    const inspect = '\nexport function inspect(){return {ctx,world,loops,buffers,position,speak,sample,tone,rush,blocked,clips,weather,getStrike:()=>stormSource}}'
     const db = value => +(20 * Math.log10(Math.max(value, 1e-9))).toFixed(2)
     function measure(data) {
       let sum = 0, peak = 0
@@ -46,13 +47,16 @@ try {
     function checkBuffers(buffers, sr) {
       for (const [name, data] of buffers) {
         const pcm = data.getChannelData(0)
-        const seam = db(Math.abs(pcm.at(-1) - pcm[0]))
+        const seam = Math.max(...Array.from({ length: data.numberOfChannels }, (_,i) => {
+          const samples=data.getChannelData(i)
+          return db(Math.abs(samples.at(-1) - samples[0]))
+        }))
         files.push({ sr, name, seconds: +data.duration.toFixed(4), seam, ...measure(pcm) })
       }
     }
     for (const sr of [44100, 48000]) {
       // Use the same noise input across gain comparisons.
-      for (const mode of ['left', 'right', 'stack', 'reduced', 'mute', 'intercom']) {
+      for (const mode of ['left', 'right', 'stack', 'reduced', 'mute', 'intercom', 'storm']) {
         let state = 1730
         Math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296)
         window.AudioContext = class extends OfflineAudioContext {
@@ -64,12 +68,12 @@ try {
         URL.revokeObjectURL(url)
         m.mix({ volume: mode === 'reduced' ? 35 : 100 })
         m.unlock(true)
-        const { ctx, world, loops, buffers, position, speak, sample, tone, rush, blocked, clips } = m.inspect()
+        const { ctx, world, loops, buffers, position, speak, sample, tone, rush, blocked, clips, weather, getStrike } = m.inspect()
         const t0 = performance.now()
         while (buffers.size < clips.length && performance.now() - t0 < 10000) {
           await new Promise(resolve => setTimeout(resolve, 12))
         }
-        if (buffers.size !== bytes.size || loops.size !== 7) throw Error('Incomplete mixer')
+        if (buffers.size !== bytes.size || loops.size !== 8) throw Error('Incomplete mixer')
         if (mode === 'left') checkBuffers(buffers, sr)
         // Isolated shelf tests. A blocker beyond the source must have no effect.
         m.audioLayout({ goods: [], props: [[0, 0, 1, 1, 2, 'shelf']] })
@@ -81,13 +85,22 @@ try {
         if (mode === 'left' || mode === 'right') {
           position(emitter, mode === 'left' ? -1 : 1, 0, 1, 0)
           emitter.amp.gain.value = .88
+        } else if (mode === 'storm') {
+          if (buffers.get('roof').numberOfChannels !== 2) throw Error('Roof is not stereo')
+          weather(13.5, 0, 0, 1, 1, false)
+          if (getStrike()) throw Error('Early thunder')
+          weather(14.0, -18, 0, 1, 1, false)
+          const stroke = getStrike()
+          weather(14.06, -18, 0, 1, 1, false)
+          if (!stroke || stroke !== getStrike()) throw Error('Missing or repeated thunder')
         } else if (mode === 'intercom') {
           if (!speak(0) || !m.announcement() || speak(1)) throw Error('Missing or overlapping PA')
         } else {
           // Deliberately overlap the loudest transients with continuous sources.
-          const gains = { hall: .51, clerk: .98, cart: .65, freezer: .31, dairy: .2, air: .04 }
+          const gains = { rain: .29, hall: .51, clerk: .98, cart: .65, freezer: .31, dairy: .2, air: .04 }
           for (const [name, level] of Object.entries(gains)) loops.get(name).amp.gain.value = level
           position(emitter, .5, .87, 1, 0)
+          sample('storm', .54, 1, -.58, .18, 0, .231, 0, world)
           sample('impact', .72, 1, -.19, .34, 0, .35)
           sample('drawer', .62, 1, .05, .23, 0, .34)
           sample('skid', .22, .84, -.28, .19, 0, .77, .77, world)
@@ -116,7 +129,7 @@ try {
   for (const { name, sr, peak, rms, seconds, seam } of files) {
     assert(peak < 0 && rms > -46, name + ' level at ' + sr)
     if (name === 'intercom') assert(Math.abs(seconds - 15) < .01, 'Intercom slot length')
-    if (['closing', 'hollow', 'casters', 'cold'].includes(name)) {
+    if (['closing', 'hollow', 'casters', 'cold', 'roof'].includes(name)) {
       assert(seam < -31, name + ' loop boundary at ' + sr + ': ' + seam)
     }
   }

@@ -1,3 +1,4 @@
+import {dressStore} from './dressing.mjs'
 import {data} from './layout.mjs'
 import {pi,tau,sides,range,rnd,rand,pick,zero,add,mul,sub,unit,cross,pose,point,compose,current,group,at,rod,cyl,quad,ground,face,box,oval,pipe,ring,vert,tri,tint,dim,uvRegion} from './geometry.mjs'
 import {iron,brass,trim,black,steel,enamel,halo,sign,suspend,vine,leaves,lit} from './station.mjs'
@@ -120,7 +121,7 @@ function shelf(x,z,w,d){
    })
  }
 }
-function wallCase(dept){
+function wallCase(dept,plot){
  const frosty=dept===2||dept===5,bakery=dept===0,finish=bakery?mint:frosty?teal:colorOf(dept)
  const w=3.04
  box([0,2.0,-3.23],[w,4.0,.45],tint('#bda98c',1,'tile'))
@@ -128,7 +129,7 @@ function wallCase(dept){
  box([0,.12,-.02],[w,.23,.24],black)
  box([0,.73,0],[w,.12,.1],enamel)
  box([0,.89,0],[w,.055,.1],brass)
- box([0,1.51,-1.41],[w,1.28,2.65],dim(iron,.55))
+ box([0,1.678,-1.95],[w,1.62,2.34],bakery?plank:dim(iron,.6))
  if(bakery){
    for(const j of sides){
      box([j*1.48,1.52,-.4],[.064,1.25,.78],plank)
@@ -137,11 +138,24 @@ function wallCase(dept){
    for(let i=0;i<3;i++){
      const y=.91+i*.45
      box([0,y,-.27-i*.085],[w,.05,.65],plank)
-     if(i===2)loavesRow(w-.06,y+.028,-.40)
-     else for(let k=0;k<9;k++)oval([k*.317-1.28,y+.145,-.25-i*.065],[.176,.12,.23],tint(pick(['#a5541a','#bd6922','#df9049']),4),8,5)
+     if(i===2)loavesRow(w-.06,y+.028,-.32)
+     else for(let k=0;k<9;k++){
+       const x=k*.317-1.28, z=-.16-i*.095
+       if(i===0&&plot%3===0){
+         place(13,[x,y+.176,z],.286,.267,.227,rand(-.06,.06))
+       }else{
+         const r=rand(.119,.152)
+         at([x,y+r,z],rand(-.11,.11),()=>{
+           oval(zero,[r,r*.88,.209],tint(pick(['#b86523','#c67634','#db863e']),36),10,6)
+           for(let j=-1;j<=1;j++)at([0,.075+j*.022,.156-j*.038],0,()=>{
+              oval(zero,[.068,.011,.033],tint('#f4cd8a',36),5,3)
+           },.51,.28)
+         })
+       }
+     }
      box([0,y+.046,.055-i*.085],[w,.11,.05],plank2)
      tagRow(w,y+.05,.084-i*.085,6)
-     box([0,y+.409,-.22-i*.10],[w-.09,.034,.052],warm)
+     box([0,y+.405,-.29-i*.10],[w-.09,.028,.066],warm)
    }
    box([0,2.44,-.78],[w,.25,.93],wood)
    cyl([0,2.19,-.21],.22,.21,brass,10,true,.08)
@@ -167,7 +181,16 @@ function wallCase(dept){
  box([0,3.58,-.94],[w+.011,1.09,2.28],finish)
  box([0,3.08,.198],[w+.01,.085,.1],brass)
  box([0,4.15,.076],[w+.01,.135,.32],trim)
- face([0,3.59,.214],2.97,.73,tint('#fff9f1',4,'s:'+dept,1.13))
+ const label=plot%3===1?dept:plot%3===2?(bakery?13:frosty?16:plot%2?15:20):null
+ if(label!==null)face([0,3.59,.214],2.89,.695,tint('#fff9f1',27,'s:'+label,1.04))
+ else{
+   const ad=bakery?'baked':frosty?'polar':plot<8?'orchard':'bell'
+   face([0,3.589,.213],.96,.956,tint('#fff3e1',37,ad,1.16))
+   for(const d of sides){
+     for(let k of [-1,0,1])box([d*.968,3.594+.085*k,.214],[.72-.176*Math.abs(k),.026,.024],brass)
+     cyl([d*1.349,3.593,.203],.033,.38,trim,6)
+   }
+ }
  if(bakery)for(let j=0;j<12;j++){
    const a=j*.2533-1.52,mat=j%2===0?enamel:ivory
    quad([a,2.88,.85],[a+.255,2.88,.85],[a+.255,3.09,.013],[a,3.09,.013],mat)
@@ -234,15 +257,51 @@ function produce(){
  }
 }
 function fruitPiece(type,detail=false){
- const m=tint((detail?['#ea2927','#f69a18','#78ad37','#8db43c','#b84d30']:['#af1a16','#ee7806','#698838','#7b9c44','#d64520'])[type],1)
- oval(zero,[1,type===0?.926:type===4?1.24:1,1],m,detail?20:7,detail?12:4)
- if(type===0||type===2||detail){
-    rod([0,.69,0],[.13,1.22,.04],.053,wood,4,false)
-    quad([0,.97,0],[.26,1,.24],[.7,1.31,.39],[.48,1.32,.18],tint('#4a721b',12))
+ const apple=type===0||type===2, cabbage=type===3
+ const m=tint((detail?['#ee3928','#ffad2b','#90c940','#8db43c','#b84d30']:['#b52e1d','#ed8b0a','#84a537','#80a44b','#d94822'])[type],35)
+ const n=detail?24:9,h=detail?16:6
+ // Dimpled apples, round citrus and little lobes along the shoulders.
+ const pointAt=(t,e)=>{
+   const y=Math.sin(e),r=Math.cos(e)
+   const lobe=1+.043*Math.sin(5*t)*y*y+.014*Math.sin(t+.3)
+   const a=r*(apple?(1+.185*y)*lobe:type===4?1-.22*y:lobe)
+   const b=apple?.99*y-Math.pow(Math.max(y,0),14)*.276+Math.pow(Math.max(-y,0),15)*.227:y*(type===4?1.26:.944)
+   return [a*Math.sin(t),b,a*Math.cos(t)]
+ }
+ for(let i=0;i<=h;i++)for(let j=0;j<=n;j++){
+   const e=pi*(i/h-.5),t=tau*j/n
+   const p=pointAt(t,e)
+   const du=sub(pointAt(t+.004,e),pointAt(t-.004,e)),dv=sub(pointAt(t,e+.004),pointAt(t,e-.004))
+   const normal=i===0?[0,-1,0]:i===h?[0,1,0]:unit(cross(du,dv))
+   const skin=dim(m,.84+.13*Math.sin(t*3.2+e)+.12*Math.cos(e)+.056*Math.sin(e*11.))
+   const k=vert(p,normal,skin,[j/n,1-i/h])
+   if(i&&j){
+     const a=k-n-2
+     if(i>1)tri(a,a+1,k)
+     if(i<h)tri(a,k,k-1)
+   }
+ }
+ if(apple||detail){
+   const end=apple?[.143,1.18,.031]:[.061,1.01,.018]
+   rod([0,.693,0],end,.058,plank,detail?8:4,detail,.035)
+   if(apple)at([.055,1,.01],-.48,()=>{
+     const a=[0,0,0],b=[.36,.17,.066],c=[.89,.18,.186]
+     quad(a,[.24,.165,-.174],c,b,tint('#89b945',12))
+     quad(a,b,c,[.369,-.051,.239],tint('#426615',12))
+     if(detail)pipe([a,b,c],.012,tint('#a8b599',12),4)
+   })
+ }
+ if(cabbage)for(let i=0;i<8;i++){
+   const a=i*.785,r=.97-.21*(i%3)
+   at(zero,a,()=>{
+     const l=[-.56,.31,r*.968],u=[0,.9+r*.092,r*.76],b=[.56,.28,r*.926],s=[0,-.83,.5]
+     quad(s,b,u,l,tint(i%2?'#7aa62a':'#86ad49',12))
+     quad([.03,-.77,.52],[.062,.26,1.07],u,[-.068,.32,1.061],tint('#adcd5e',12))
+   })
  }
 }
 function baguette(){
- oval(zero,[.049,.251,.053],tint('#cf853c',4),9,6)
+ oval(zero,[.049,.251,.053],tint('#e89f4a',36),9,8)
  for(let i=-2;i<=2;i++){
    const y=i*.07,z=.048-i*i*.0019
    quad([-.027,y-.01,z],[.027,y+.012,z],[.027,y+.017,z+.003],[-.027,y+.001,z+.003],'#f5c677')
@@ -295,7 +354,8 @@ function checkout(){
      const open=Math.abs(x)<5
      box([pole,3.39,1.58],[.44,.49,.44],open?tint('#5cffa1',11):tint('#fc2713',10),.03)
      for(let j of sides)box([pole,3.394+j*.24,1.58],[.51,.056,.51],black)
-     if(open)sign(21,pole,2.703,1.58,1.96,.48)
+     box([0,.516,-2.254],[1.929,.57,.024],dim(enamel,.74))
+     at([0,.516,-2.273],pi,()=>face(zero,1.66,.424,tint('#fff6dc',27,'s:'+(open?21:18))))
      halo([pole,3.39,1.46],[1.55,1.55],open?'#3cda86':'#de311b',2)
      for(let k=0;k<4;k++){
        const p=[rand(-.8,.8),1.22,rand(-1.91,-.58)]
@@ -312,13 +372,20 @@ function checkout(){
    for(let j=0;j<10;j++)box([k*(3.45+j*1.83),.52,28.64],[.071,1.03,.072],steel)
    box([k*12.4,1.04,28.64],[18,.072,.08],steel)
    box([k*1.55,1.91,29.61],[2.98,3.83,.18],black)
-   box([k*1.55,2.2,29.46],[2.81,2.82,.053],tint('#9acbfb',21,'plaster',1.25))
+   at([k*1.55,2.111,29.442],pi,()=>{
+     const plate=uvRegion('night',k>0?0:.51,.0,.49,1)
+     face(zero,2.824,2.97,tint('#f6f9ff',38,plate))
+     box([0,-.742,.135],[2.947,.16,.22],teal)
+     face([0,-.74,.251],.73,.14,tint('#fff4ce',27,'s:10'))
+     for(const j of sides)box([j*1.442,.013,.094],[.072,3.08,.119],steel)
+   })
    for(let n=0;n<4;n++)box([k*(n*.85+.23),2.19,29.38],[.048,2.82,.056],iron)
    for(let n=0;n<3;n++)box([k*1.52,1.28+n*.766,29.33],[2.86,.064,.112],iron)
-   for(let j=0;j<9;j++)ground([k*2.89,.013,22.25+j*.69],.16,.44,tint('#fcf5ab',11))
+   for(let j=0;j<9;j++)ground([k*2.89,.013,22.25+j*.69],.16,.44,tint('#75fed4',11))
  }
- for(let n=0;n<12;n++)ground([-2.75+n*.50,.011,22.22],.25,.24,tint('#d6efa4',11))
- sign(10,0,4.47,29.04,4.88,1.18,teal)
+ for(let n=0;n<12;n++)ground([-2.75+n*.50,.011,22.22],.25,.24,tint('#67ddae',11))
+ box([0,3.888,29.288],[6.28,.42,.43],teal)
+ at([0,3.881,29.033],pi,()=>face(zero,1.52,.36,tint('#efffe8',11,'s:10')))
  group('Lane beacon',13)
  for(let j of sides)rod([0,-.2,0],[j*.55,.21,0],.067,tint('#56fbaa',11),7)
 }
@@ -442,7 +509,7 @@ export function buildMerch(){
      for(let j=0;j<6;j++){
        const z=(k*6+j-8.5)*3.04
        const zone=(z>6.35?0:z< -9.3?6:3)+(d<0?0:2)
-       at([d*19.65,0,z],-d*pi/2,()=>wallCase(zone))
+       at([d*19.65,0,z],-d*pi/2,()=>wallCase(zone,k*6+j))
      }
    }
  }
@@ -450,6 +517,7 @@ export function buildMerch(){
  checkout()
  prize()
  mess()
+ dressStore()
  models()
  fixtures()
 }

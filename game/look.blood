@@ -1,7 +1,7 @@
 namespace checkout
 
 priv struct Finish {
-    paint: three.Material, fabric: three.Material, stone: three.Material, dry: three.Material, motes: three.Material
+    paint: three.Material, fabric: three.Material, stone: three.Material, glass: three.Material, dry: three.Material, motes: three.Material
     beam: tsl.Node, clock: tsl.Node, ghost: tsl.Node
 }
 
@@ -23,6 +23,7 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
     let atlas = sheet("stock.webp",false)
     let micro = sheet("grain.webp",true)
     let mask = sheet("bounce.png",false)
+    let probes = sheet("radiance.png",false)
     let paving = sheet("terrazzo.webp",true)
     let p = tsl.positionWorld
     let v = tsl.cameraPosition
@@ -31,9 +32,22 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
     let grit = tsl.texture(micro,dust)
     let lightUV = tsl.wgslFn(lightUVSource()).call(p)
     let shadow = tsl.texture(mask,lightUV)
+    let points = tsl.wgslFn(probeUVSource()).call(p,tsl.normalWorld)
+    let shift = tsl.vec2(0f64,tsl.float(0.5f64))
+    let a = tsl.texture(probes,points.xy()).level(0f64)
+    let b = tsl.texture(probes,points.zw()).level(0f64)
+    let ax = tsl.texture(probes,points.xy().add(shift)).level(0f64)
+    let bx = tsl.texture(probes,points.zw().add(shift)).level(0f64)
+    let radiance = tsl.wgslFn(probeBlendSource()).call(p,tsl.normalWorld,a,b,ax,bx)
     let trim = tsl.texture(atlas,tsl.uv())
     let common = tsl.wgsl(commonSource())
     let fx = tsl.wgslFn(atmosphereSource(),[common]).call(p,v,beam,clock,ghost)
+    let glass = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
+    let sheen = tsl.wgslFn(glassSource(),[common]).call(p,v,trim,grit,ink,fx,clock)
+    glass.setTransparent(true)
+    glass.setDepthWrite(false)
+    glass.setColorNode(.Some(sheen.rgb()))
+    glass.setOpacityNode(.Some(sheen.w()))
     let paint = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
     let coat = tsl.wgslFn(coatSource(),[common]).callNamed([
         ("p",p),
@@ -41,11 +55,13 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
         ("eye",v),
         ("ink",ink),
         ("art",trim),
+        ("radiance",radiance),
         ("grit",grit),
         ("shadow",shadow),
         ("fx",fx),
         ("lamp",beam),
-        ("clerk",ghost)
+        ("clerk",ghost),
+        ("tick",clock)
     ])
     paint.setColorNode(.Some(coat))
     // Position overrides in ThreeBlood run after the instance transform.
@@ -74,10 +90,13 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
         ("tile",fp),
         ("micro",bump),
         ("mask",contact),
+        ("lightData",a),
+        ("axisData",ax),
         ("fx",fx),
         ("mirror",reflection),
         ("lamp",beam),
-        ("clerk",ghost)
+        ("clerk",ghost),
+        ("tick",clock)
     ])
     stone.setColorNode(.Some(film))
 
@@ -88,10 +107,13 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
         ("tile",fp),
         ("micro",bump),
         ("mask",contact),
+        ("lightData",a),
+        ("axisData",ax),
         ("fx",fx),
         ("mirror",tsl.vec3(0.006f64,tsl.float(0.014f64),tsl.float(0.018f64))),
         ("lamp",beam),
-        ("clerk",ghost)
+        ("clerk",ghost),
+        ("tick",clock)
     ])))
     let motes = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
     motes.setTransparent(true)
@@ -100,7 +122,7 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
     motes.setPositionNode(.Some(tsl.wgslFn(floatersSource()).call(tsl.positionGeometry,ink,clock)))
     let wisps = tsl.texture(micro,tsl.wgslFn(eddySource()).call(p,clock))
     motes.setColorNode(.Some(tsl.wgslFn(haloSource(),[common]).call(p,v,ink,tsl.uv(),beam,clock,wisps,ghost)))
-    Finish { paint, fabric, stone, dry, motes, beam, clock, ghost }
+    Finish { paint, fabric, stone, glass, dry, motes, beam, clock, ghost }
 }
 
 priv fn post(renderer: three.WebGPURenderer, scene: three.Object3D, camera: three.Object3D, clock: tsl.Node) -> three.RenderPipeline {

@@ -23,7 +23,7 @@ pub fn start(width: f64, height: f64) -> App {
     App {scene,camera,renderer,pipeline,look}
 }
 pub fn plate(mut a: App, role: u64, n: u64, elems: u64, instances: u64, data: [f32], transform: [f32]) {
-    let material = if role == 1 { a.look.stone } else if role == 2 || role == 15 { a.look.motes } else if role == 4 || (role >= 7 && role <= 9) { a.look.fabric } else { a.look.paint }
+    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 2 || role == 15 { a.look.motes } else if role == 4 || (role >= 7 && role <= 9) { a.look.fabric } else { a.look.paint }
     let m = model(data,n,elems,instances,material)
     m.position().set(transform[0].to_f64(),transform[1].to_f64(),transform[2].to_f64())
     m.rotation().set(transform[3].to_f64(),transform[4].to_f64(),transform[5].to_f64(),"YXZ")

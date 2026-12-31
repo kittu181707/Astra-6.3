@@ -1,11 +1,12 @@
 // Playback only. The listener follows the trolley, but its ears follow the camera.
 // One world bus for continuous sources, one for short cues, one shared station tail.
-const clips=['intercom','closing','casters','hollow','cold','impact','drawer','breaker','skid','parcel']
+const clips=['intercom','closing','casters','hollow','cold','impact','drawer','breaker','skid','parcel','roof','storm']
 const buffers=new Map(), loops=new Map()
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n))
 const random=(a,b)=>a+Math.random()*(b-a)
 let ctx,master,world,transient,roomSend,air,rub,hiss,enabled=true,active=false,facilities=[]
 let beatAt=0,lastAlert=false,clockAt=-1,drifting=false,skidAt=-1,updateAt=0,rumbleAt=0,boltAt=0
+let stormIndex=-1,stormSource=null
 let lastPower=0,duckUntil=0,level=.8,scare=.88,quiet=false,idleTimer
 const tune=(param,value,t=.066)=>param.setTargetAtTime(value,ctx.currentTime,t)
 const gain=(v=1)=>{
@@ -88,6 +89,7 @@ async function load(name){
  buffers.set(name,buf)
  switch(name){
    case 'closing': bed('hall',buf,{rate:.984});break
+   case 'roof': bed('rain',buf,{stereo:true,rate:.993});break
    case 'casters': bed('cart',buf,{wet:.15});break
    case 'hollow': bed('clerk',buf,{space:true,stereo:true,wet:.33,rate:.89});break
    case 'cold':
@@ -153,9 +155,18 @@ export function audioLayout(data){
 }
 export function ambient(play,reset=false){
  active=play
- if(!play||reset)stopSpeaker()
+ if(!play||reset){
+   stopSpeaker()
+   if(stormSource){
+     const node=stormSource
+     stormSource=null
+     tune(node.amp.gain,0,.03)
+     node.src.stop(ctx.currentTime+.18)
+   }
+ }
  if(reset){
     opening=true;visits++
+    stormIndex=-1
     duckUntil=0
     beatAt=boltAt=rumbleAt=updateAt=0
     lastPower=0
@@ -410,6 +421,34 @@ function drive(h,duck){
    rumbleAt=now+.1712/speed
  }
 }
+// The clock is the same one used for the glint across the station roof.
+function weather(elapsed,x,z,cosYaw,duck,danger){
+ const rain=loops.get('rain')
+ const atWindow=Math.max(clamp((Math.abs(x)-11)*.128),clamp((z-21)*.14))
+ const level=duck*(danger?.46:1)*(quiet?.74:1)
+ if(rain){
+   tune(rain.amp.gain,level*(.116+.162*atWindow),.31)
+   tune(rain.f.frequency,2900+atWindow*7390,.3)
+   if(rain.stereo)tune(rain.stereo.pan,clamp(x*.019*cosYaw,-.4,.4),.17)
+ }
+ const onset=13.5+.44
+ const index=Math.floor((elapsed-onset)/33.7)
+ if(index<=stormIndex)return
+ stormIndex=index
+ // Discard stale cues after muting or an interrupted AudioContext.
+ if(elapsed-onset-index*33.7>.65)return
+ const buffer=buffers.get('storm')
+ if(!buffer)return
+ const amp=gain((quiet?.17:.532)*duck*(danger?.56:1))
+ const src=ctx.createBufferSource()
+ src.buffer=buffer
+ src.playbackRate.value=[.944,1.07,.826][index%3]
+ const dir=index%2===0?-.58:.41
+ soundField(src.connect(amp),world,dir*cosYaw,.18)
+ const node=stormSource={src,amp}
+ src.onended=()=>{if(stormSource===node)stormSource=null}
+ src.start()
+}
 export function soundState(h,threat){
  let power=0
  for(let k=0;k<9;k++)power|=h[55+k]<<k
@@ -425,6 +464,7 @@ export function soundState(h,threat){
    tune(hall.amp.gain,(threat?.215:h[28]?.29:.51)*duck,.168)
    tune(hall.f.frequency,h[28]?790:9700,.165)
  }
+ weather(h[2],h[4],h[5],co,duck,threat)
  drive(h,duck)
  fridge('freezer',h[4],h[5],co,si,7.7,19.5,h[57])
  fridge('dairy',h[4],h[5],co,si,-8.8,4.6,h[60])
