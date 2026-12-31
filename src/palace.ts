@@ -69,7 +69,7 @@ function balconies(b:Kit) {
   for(const side of [-1,1]) {
     // Colonnaded side aisles with low balustrades. The cutaway stays below eye level.
     const x=11.72*side
-    b.box(x+side*2.16,-.44,0,4.5,.86,17,dark)
+    b.box(x+side*2.16,-.94,0,4.5,.86,17,dark)
     b.box(x,.21,0,.37,.43,13.45,iron)
     b.box(x,.42,0,.46,.06,13.45,brass,.94)
     b.box(x,1.02,0,.15,.076,13.45,gold,1)
@@ -127,7 +127,7 @@ function palm(b:Kit,x:number,z:number,seed:number) {
       const u=k/6,v=(k+1)/6
       for(const s of [-1,1]){
         const w=(t:number)=>s*Math.sin(PI*t)*(.104+len*.07)
-        b.quad(pt(u,0),pt(v,0),pt(v,w(v),-.061),pt(u,w(u),-.04),s===1?shade:0x236e63,.15)
+        b.quad(pt(u,0),pt(v,0),pt(v,w(v),-.061),pt(u,w(u),-.04),s===1?shade:0x236e63,-1)
       }
     }
   }
@@ -224,6 +224,7 @@ export function palace(job:Job,bay:T.Texture){
   group.add(b.mesh())
   const sky=new T.Mesh(new T.PlaneGeometry(33,job.sky==='bay'?8.25:7.55),new T.MeshBasicMaterial({map:bay,side:T.DoubleSide}))
   sky.position.set(0,job.sky==='bay'?3.08:job.sky==='reef'?2.52:2.45,-7.17)
+  sky.layers.enable(2)
   group.add(sky)
   const glass=new T.MeshBasicMaterial({color:0x92eeff,transparent:true,opacity:.12,depthWrite:false})
   for(const {type,x,z,w,d} of job.blocks){

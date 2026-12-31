@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { surface } from './surface.ts'
 import { type Job } from './jobs.ts'
 import { TAU, PI, rad, texCanvas } from './model.ts'
 
@@ -157,6 +158,7 @@ export function inlay(job:Job,px=80) {
 
 export function marble(job:Job, mirror:T.Texture, projection:T.Matrix4) {
   const mat=new T.ShaderMaterial({
+    name:'Floor PBR',
     uniforms:{ stone:{value:inlay(job)}, glass:{value:mirror}, projection:{value:projection},
       grade:{value:job.sky==='royal'?new T.Vector3(1.18,.81,1.07):job.sky==='reef'?new T.Vector3(.69,1.12,1.1):new T.Vector3(1,1,1)},
       siren:{value:0}, thief:{value:new T.Vector3()}, gem:{value:new T.Vector2(job.gem.x,job.gem.z)},
@@ -175,7 +177,7 @@ export function marble(job:Job, mirror:T.Texture, projection:T.Matrix4) {
         refl=projection*w;
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
-    fragmentShader:`
+    fragmentShader:surface+`
       varying vec2 coord;
       varying vec3 world;
       varying vec4 refl;
@@ -187,17 +189,43 @@ export function marble(job:Job, mirror:T.Texture, projection:T.Matrix4) {
       void main(){
         vec3 tile=texture2D(stone,coord).rgb;
         vec2 at=world.xz;
-        float cloth=smoothstep(.09,.22,tile.r-tile.g);
+        vec3 v=normalize(cameraPosition-world);
+        vec2 g=abs(at-gem);
+        float carpetX=1.-smoothstep(1.18,1.24,abs(at.x));
+        float runner=carpetX*step(abs(at.y-3.3),abs(gem.x)>.01?3.33:8.7);
+        float pad=step(g.x,1.79)*step(g.y,1.94)*step(.1,abs(gem.x));
+        float cloth=max(pad,runner)*smoothstep(1.66,1.77,length(g));
+        vec4 noise=texture2D(relief,at*.22);
+        vec4 fine=texture2D(relief,at*1.71);
+        // Microbevels run only along the grout joints.
+        vec2 f=fract(at/1.2);
+        vec2 bevel=(1.-smoothstep(vec2(.0),vec2(.022),min(f,1.-f)))*sign(f-.5)*(1.-cloth);
+        vec2 slope=(noise.xy-.5)*.031+(fine.xy-.5)*.036+bevel*.099;
+        vec3 n=normalize(vec3(slope.x,1.,slope.y));
+        float veins=max(0.,noise.a-.37);
+        float rough=clamp(.197+.184*noise.b+.087*fine.a+cloth*.48,.18,.97);
+        vec3 base=tile*tile*grade;
+        base*=mix(.87+fine.b*.25, .78+fine.b*.45,cloth);
+        base+=vec3(.037,.054,.074)*veins*(1.-cloth);
+        float line=smoothstep(.20,.38,tile.r-tile.b)*(1.-cloth);
+        vec3 f0=mix(vec3(.051),base,line*.66);
+        float occlusion=coverage(world,vec3(0.,1.,0.));
+        vec3 key=brdf(v,n,keyLight,base,f0*.19,max(.39,rough))*daylight;
+        key=min(key,base*1.41+vec3(.047,.056,.063));
+        vec3 color=key*(.064+.936*occlusion)+indirect(world,n)*base;
+        color+=pointLight(world,n,v,base,f0*.48,rough);
         vec2 uv=refl.xy/refl.w*.5+.5;
-        uv+=(tile.g-.21)*vec2(.003,.008);
-        vec3 ref=textureLod(glass,uv,1.3+smoothstep(-5.,3.,at.y)).rgb;
-        float reflStrength=.33-.13*smoothstep(-5.,4.,at.y);
-        vec3 color=tile*(.89+.07*tile.g)*grade+ref*reflStrength*(1.-.78*cloth);
-        color+=vec3(.34,.036,.0)*siren*smoothstep(6.,11.6,abs(at.x));
-        color+=vec3(.01,.29,.39)*(pool(at-left,vec2(1.83))+pool(at-right,vec2(1.83)));
-        color+=tint*.36*pool(at-gem,vec2(2.15))*(1.-exitGlow);
-        color+=vec3(.0,.7,.48)*pool(at-vec2(0.,5.45),vec2(2.,1.98))*exitGlow;
-        color+=vec3(.36,.074,.02)*pool(at-thief.xz,vec2(1.3))*.49;
+        uv+=slope*vec2(.61,.36)*(1.-cloth);
+        vec3 reflection=textureLod(glass,clamp(uv,vec2(.002),vec2(.998)),.6+rough*3.15+min(1.,.19*length(at-thief.xz))).rgb;
+        vec3 fr=fresnel(dot(n,v),f0);
+        color+=reflection*min(fr*1.43+.048,vec3(.52))*(1.-.93*cloth);
+        color+=env(reflect(-v,n),rough+.16)*fr*.16*(1.-cloth);
+        color+=vec3(.46,.029,.0)*siren*smoothstep(6.,11.6,abs(at.x));
+        color+=vec3(.01,.093,.158)*(pool(at-left,vec2(1.87))+pool(at-right,vec2(1.87)));
+        color+=tint*tint*.27*pool(at-gem,vec2(2.15))*(1.-exitGlow);
+        color+=vec3(.0,.57,.28)*pool(at-vec2(0.,5.45),vec2(2.,1.98))*exitGlow;
+        color+=vec3(.78,.095,.008)*pool(at-thief.xz,vec2(1.38))*.093;
+        if(water>.5)color+=vec3(.01,.135,.186)*caustic(at,clock)*(.15+.85*occlusion);
         gl_FragColor=vec4(color,1.);
       }`
   })

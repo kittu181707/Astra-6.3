@@ -12,83 +12,10 @@ function geo(key:string,make:()=>T.BufferGeometry) {
   if(!cache.has(key))cache.set(key,make())
   return cache.get(key)!
 }
-const shaderVertex=`
-  attribute vec4 pigment;
-  varying vec3 vNormal;
-  varying vec3 vWorld;
-  varying vec4 vPaint;
-  #ifdef RIG
-  attribute float joint;
-  uniform mat4 bones[18];
-  #endif
-  void main(){
-    vec4 pos=vec4(position,1.);
-    vec3 n=normal;
-    #ifdef RIG
-    mat4 b=bones[int(joint)];
-    pos=b*pos;
-    n=mat3(b)*n;
-    #endif
-    vec4 world=modelMatrix*pos;
-    vWorld=world.xyz;
-    vNormal=mat3(modelMatrix)*n;
-    vPaint=pigment;
-    gl_Position=projectionMatrix*viewMatrix*world;
-  }
-`
-// Art-directed, display-space lighting. The fourth pigment channel selects satin,
-// brushed brass or a self-lit surface. One material can draw an entire building.
-const shaderFragment=`
-  varying vec3 vNormal;
-  varying vec3 vWorld;
-  varying vec4 vPaint;
-  uniform float clock;
-  uniform float opacity;
-  uniform float alarm;
-  void main(){
-    vec3 n=normalize(vNormal);
-    vec3 view=normalize(cameraPosition-vWorld);
-    if (vWorld.y<-.001) {n.y=-n.y;view.y=-view.y;}
-    vec3 key=normalize(vec3(-.56,.84,-.47));
-    vec3 warm=normalize(vec3(.8,.6,.34));
-    float top=max(n.y,0.);
-    float rim=pow(1.-abs(dot(n,view)),2.);
-    float metal=min(1.,vPaint.w);
-    vec3 albedo=vPaint.rgb;
-    float y=abs(vWorld.y);
-    vec3 light=vec3(.36,.41,.54)+vec3(.51,.68,.88)*max(0.,dot(n,key))
-              +vec3(.57,.40,.25)*max(0.,dot(n,warm))+.12*top;
-    float k=pow(max(dot(n,normalize(view+key)),0.),20.);
-    float w=pow(max(dot(n,normalize(view+warm)),0.),28.);
-    vec3 ref=reflect(-view,n);
-    float strip=smoothstep(.72,.98,sin(ref.x*8.+ref.z*4.+vWorld.x*.38));
-    vec3 col=albedo*light;
-    col+=metal*(vec3(.18,.38,.5)*k+vec3(.65,.45,.24)*w+strip*albedo*.24);
-    col+=vec3(.12,.35,.53)*rim*(.33+.67*top);
-    #ifdef RIG
-    col+=vec3(.18,.45,.63)*rim;
-    col+=vec3(.3,.07,.02)*max(n.x,0.)*alarm;
-    #else
-    float s=mod(vWorld.x+2.08,4.16)-2.08;
-    vec2 q=vec2(s,y-2.18);
-    float a=1.-smoothstep(-6.,-4.,vWorld.z);
-    col+=vec3(.96,.44,.08)*a/(.85+dot(q,q)*2.6)*(.18+albedo*.88);
-    col*=.6+.4*smoothstep(0.,.48,y);
-    col+=vec3(.1,.018,.0)*alarm*top;
-    #endif
-    col=clamp(col,0.,.69)+.27*(1.-exp(-max(vec3(0.),col-.69)*2.9));
-    col=mix(col,albedo,step(1.5,vPaint.w));
-    #ifdef ECHO
-    float scan=.5+.5*cos(155.*vWorld.y-clock*11.);
-    col=vec3(.018,.43,.61)+col*vec3(.34,.6,.69)+vec3(.18,.69,.81)*rim+vec3(.0,.10,.1)*scan;
-    if(fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.54) > opacity) discard;
-    #endif
-    gl_FragColor=vec4(col,1.);
-  }
-`
+import {vertexPBR as shaderVertex,fragmentPBR as shaderFragment} from './surface.ts'
 export function paint(bones?:T.Matrix4[],echo=false){
   return new T.ShaderMaterial({
-    defines:{...(bones?{RIG:1}:{}),...(echo?{ECHO:1}:{})},
+    name:'Interior PBR',defines:{...(bones?{RIG:1}:{}),...(echo?{ECHO:1}:{})},
     uniforms:{bones:{value:bones},alarm:{value:0},clock:{value:0},opacity:{value:1}},
     vertexShader:shaderVertex,fragmentShader:shaderFragment,side:T.DoubleSide
   })
@@ -175,10 +102,10 @@ export function diamond(b:Kit,x:number,y:number,z:number,r:number,color:number,b
   const point=(i:number,radius:number,dy:number):XYZ=>[x+Math.cos(i*PI/4)*radius*r,y+dy*r,z+Math.sin(i*PI/4)*radius*r]
   for(let i=0;i<8;i++){
     const a=point(i,1,.16),d=point(i+1,1,.16),e=point(i+.5,.58,.59),f=point(i+1.5,.58,.59)
-    b.tri(a,[x,y-r,z],d,i%3===1?0xffffff:color,i%3===2?2:1)
-    b.tri(a,d,e,brilliant && i%2===0?0xeeffff:color,2)
-    b.tri(e,d,f,i%2===0?color:0xffffff,1)
-    b.tri([x,y+r*.59,z],e,f,0xfffbee,2)
+    b.tri(a,[x,y-r,z],d,color,3.01)
+    b.tri(a,d,e,color,brilliant?3.51:3.24)
+    b.tri(e,d,f,color,3.19)
+    b.tri([x,y+r*.59,z],e,f,color,3.36)
   }
 }
 

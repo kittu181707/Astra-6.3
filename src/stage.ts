@@ -1,14 +1,14 @@
 import * as T from 'three'
 import { type Point, type Job } from './jobs.ts'
 import { type Heist, MAX_TRACKS, CHARGE, laserPhase, type Cue, clamp, type Pose } from './sim.ts'
-import { Kit, diamond, type XYZ, PI, TAU, rad } from './model.ts'
+import { Kit, diamond, type XYZ, PI, TAU } from './model.ts'
 import { Light, Spots } from './light.ts'
 import { Figure, figure } from './actors.ts'
+import { Treads, motes, waterPatches } from './elements.ts'
 
 const cyan=0x32ddff, orange=0xff5221, green=0x4dffc1, yellow=0xffbf4a, ruby=0xff311a
 const floorY=.024
-const noise=rad(33)
-const dust=Array.from({length:160},()=>[noise()*25-12.5,noise()*4.7,noise()*13-6.9,noise()])
+
 type Burst=Point & {y:number,birth:number,color:number}
 const tone=(cue:Cue):number=>{
   if(cue==='loot'||cue==='gem'||cue==='escape')return yellow
@@ -18,6 +18,8 @@ const tone=(cue:Cue):number=>{
 }
 
 export class Stage {
+  motes:ReturnType<typeof motes>
+  treads=new Treads()
   hero:Figure
   guard:Figure[]
   ghosts:Figure[]
@@ -29,6 +31,8 @@ export class Stage {
   shadow:Spots
   bursts:Burst[]=[]
   constructor(root:T.Scene,job:Job,texture:T.Texture){
+    this.motes=motes(job)
+    root.add(this.motes,this.treads.mesh,waterPatches(job))
     const thief=figure(),officer=figure(true)
     this.hero=new Figure(thief)
     this.guard=job.routes.map(()=>new Figure(officer,true))
@@ -55,38 +59,14 @@ export class Stage {
     if(cue!=='alert' && cue!=='reset')this.bursts.push({x:pt.x,z:pt.z,y:cue==='open'?1.5:.94,birth:time,color:tone(cue)})
   }
   private atmosphere(clock:number,low:boolean,sky:Job['sky']){
-    const l=this.light,reef=sky==='reef',royal=sky==='royal'
-    const shaft=royal?0xff92d1:reef?0x48ffee:0x4eb8ff
+    const reef=sky==='reef'
     for(let i=-3;i<=3;i++){
       const x=i*4.16
-      this.aura.put(x,2.27,-5.92,2.3,3.84,reef?0x1ccfff:0xff7b22,.43)
-      this.aura.put(x,2.29,-5.94,.67,2.21,reef?0x77ffff:0xffbc4c,.72)
-      if(i===3)continue
-      if(!low){
-        // Tapering banks of blue light from the mullions.
-        const a=x+.49
-        for(let j=0;j<3;j++){
-          const p=a+j*1.06
-          l.quad([p,3.5,-6.45],[p+.89,3.5,-6.45],[p-1.32,.08,2.5],[p-3.22,.08,2.5],shaft,reef?.146+.044*Math.sin(p+clock):.123,0)
-        }
-      }
+      this.aura.put(x,2.27,-5.92,2.38,3.64,reef?0x24cafd:0xff6e28,.26)
     }
     for(const s of [-1,1])for(const z of [-4.5,0,4.5]){
       this.aura.put(11.72*s,1.89,z,2.9,3.25,0xff852f,.62)
       this.aura.put(11.72*s,1.85,z,1.3,1.45,0xffd389,.77)
-    }
-    if(low)return
-    for(const [x,y,z,f] of dust){
-      const p=x+Math.sin(clock*.32+f*119)*.54, h=y+Math.cos(clock*.74+f*22)*.22
-      l.line([p,h,z],[p+.01,h+.034,z],.021,f>.5?0xffce86:0x68ebff,.21+.19*Math.sin(f*103+clock*2))
-      if(reef){
-        const rise=(y*1.42+clock*(.36+f*.31))%5.99
-        const u=x+.11*Math.sin(1.25*clock+f*5)
-        l.line([u,rise+.04,-6.91],[u,rise,-6.91],.02+f*.04,0x98ffff,.61,.16)
-      }else if(!royal){
-        const rain=(y*1.42+clock*(4.5+f*3.1))%5.99
-        l.line([x,6.2-rain,-6.88],[x-.045,6.01-rain,-6.88],.018,0x93dcff,.26,.028)
-      }
     }
   }
   private shadowAt(a:Point,echo=false){
@@ -113,9 +93,9 @@ export class Stage {
     gem.visible=!sim.carrying
     if(!sim.carrying){
       l.ring(point,.922,.58,.05,color)
-      this.aura.put(x,h,z,3.56,3.56,color,.55)
-      this.aura.put(x,h,z,1.62,1.62,color,.59)
-      this.spill.put(x,.935,z,2.36,2.36,color,.86)
+      this.aura.put(x,h,z,3.56,3.56,color,.38)
+      this.aura.put(x,h,z,1.62,1.62,color,.31)
+      this.spill.put(x,.935,z,2.36,2.36,color,.63)
       l.spark(x-.29,h+.186,z+.228,.7,color,.75+.36*Math.sin(t*4))
       for(let i=0;i<6;i++){
         const a=t*.6+TAU*i/6
@@ -195,6 +175,9 @@ export class Stage {
     }
   }
   draw(sim:Heist,camera:T.Camera,t:number,low:boolean){
+    this.motes.material.uniforms.clock.value=t
+    this.motes.visible=!low
+    this.treads.draw(sim)
     const l=this.light,hero=sim.player
     l.start()
     this.shadow.start(camera);this.aura.start(camera);this.spill.start(camera)
