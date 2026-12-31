@@ -1,19 +1,66 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0d1422">
-  <meta name="description" content="Steal the diamond with help from your past selves. A single-player, time-loop heist game for your browser.">
-  <title>Double Take — A Time-Loop Heist</title>
-  <link rel="icon" href="./mark.svg">
-  <link rel="preload" as="image" href="./cover.webp">
-  <script type="module" crossorigin src="./assets/index-CyevktFi.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DLs1niVC.css">
-</head>
-<body style="margin:0;background:#090f1a;color:white;overflow:hidden">
-  <canvas id="game" style="width:100vw;height:100dvh;display:block"></canvas>
-  <div id="ui"></div>
-  <noscript>Please enable JavaScript to play Double Take.</noscript>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#0b1012" />
+    <title>Rue d’Or — A Paris Heist</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="preload" href="./cover.webp" as="image" />
+    <script type="module" crossorigin src="./assets/index-2XvYK9CV.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-fSGANCiU.css">
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <main id="home">
+      <header>
+        <img src="./mark.svg" alt="" width="40" height="44" /> <span>PARIS &nbsp; / &nbsp; FRANCE</span>
+      </header>
+      <section class="title">
+        <div class="kicker"><i></i> A PARIS HEIST</div>
+        <h1>Rue <em>d’Or</em></h1>
+        <p>Crack the safe. Take the gold. Disappear.</p>
+        <nav>
+          <button class="gold" id="start">Begin heist <i data-i="arrow"></i></button>
+          <button class="outline" id="help"><i data-i="book"></i> How to play</button>
+        </nav>
+        <div id="loading" hidden>Setting the scene…</div>
+      </section>
+      <footer><i data-i="cup"></i><span>PERSONAL BEST</span><strong id="best">—</strong></footer>
+    </main>
+    <aside>
+      <button id="pause" aria-label="Pause" hidden><i data-i="pause"></i></button
+      ><button id="sound" aria-label="Mute audio"><i data-i="volume"></i></button
+      ><button id="full" aria-label="Fullscreen"><i data-i="full"></i></button>
+    </aside>
+    <div id="hud" hidden>
+      <section class="mission">
+        <div class="kicker" id="chapter"></div>
+        <h2 id="goal"></h2>
+        <small id="tip"></small>
+      </section>
+      <div id="clock"></div>
+      <div id="marker">
+        <div><i data-i="diamond"></i></div>
+        <span></span>
+      </div>
+      <div id="reticle"></div>
+      <button id="action" class="gold" hidden></button>
+      <div id="mapbox">
+        <canvas width="360" height="360" id="map"></canvas>
+        <div id="place">PARIS &nbsp; · &nbsp; VIIᵉ</div>
+      </div>
+      <div id="message"></div>
+      <div id="controls"></div>
+      <div id="speed"></div>
+      <section id="touch">
+        <div id="stick"><b></b></div>
+        <button id="sprint">RUN</button>
+      </section>
+    </div>
+    <div id="shade" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
+  </body>
 </html>
