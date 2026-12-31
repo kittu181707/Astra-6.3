@@ -10,8 +10,8 @@
     <title>Rue d’Or — A Paris Heist</title>
     <link rel="icon" href="./mark.svg" />
     <link rel="preload" href="./cover.webp" as="image" />
-    <script type="module" crossorigin src="./assets/index-2XvYK9CV.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-fSGANCiU.css">
+    <script type="module" crossorigin src="./assets/index-BubHEbvc.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BYJTn1VF.css">
   </head>
   <body>
     <canvas id="view"></canvas>
@@ -32,6 +32,9 @@
       <footer><i data-i="cup"></i><span>PERSONAL BEST</span><strong id="best">—</strong></footer>
     </main>
     <aside>
+      <button id="camera" aria-label="Change camera distance" title="Change camera distance (V)" hidden>
+        <i data-i="camera"></i>
+      </button>
       <button id="pause" aria-label="Pause" hidden><i data-i="pause"></i></button
       ><button id="sound" aria-label="Mute audio"><i data-i="volume"></i></button
       ><button id="full" aria-label="Fullscreen"><i data-i="full"></i></button>
@@ -47,7 +50,7 @@
         <div><i data-i="diamond"></i></div>
         <span></span>
       </div>
-      <div id="reticle"></div>
+
       <button id="action" class="gold" hidden></button>
       <div id="mapbox">
         <canvas width="360" height="360" id="map"></canvas>
