@@ -29,7 +29,7 @@ Touch controls appear on smaller screens. Use headphones for directional cues. S
 Use Node.js 22.18 or newer, npm, Git, tar, the Blood 0.0.23 compiler, Clang and wasm-ld 23.1.7. The production host needs HTTPS or localhost with WebGPU and WebAssembly. No server-side game process is required.
 
 1. Install Clang and wasm-ld on PATH. Alternatively put them in the **llvm/bin** directory of the toolchain below.
-2. Run `npm ci`. The only development dependency is Sharp, for asset preparation and validation.
+2. Run `npm ci`. Sharp prepares the assets. Playwright Core supports optional offline audio checks with a locally installed Chrome or Edge.
 3. Run `npm run setup` to fetch the pinned engine and Blood compiler and standard library. The default toolchain directory is `../lc-tools`. Set `CHECKOUT_TOOLS` to choose another location. The optional `BLOOD` environment variable can point at an existing compiler.
 4. Run `npm run build` and `npm run verify`. Run `npm run preview` and open the printed localhost address in a WebGPU browser.
 
@@ -45,5 +45,9 @@ The checked-in scene, textures, fonts and audio are release inputs. Rebuilding t
 - `tools/shopper.py` and `tools/atlas.mjs` are optional source-art utilities. They require the original CC0 assets and artwork, which are separate from the prepared game data. The rider mesh in `art/` and all published textures are already prepared.
 - `npm run art-preview` makes a separate offscreen still-life renderer in `.engine/gallery`. It shares meshes and shaders and excludes the game simulation and controls. `npm run probe` builds a small shader diagnostic. Neither tool ships in the game.
 - `npm run verify` checks the distribution without starting the game. `npm run verify:http` also checks every file against a temporary local server. Pass a base URL ending in a slash to `node tools/verify.mjs` to compare hosted files with the local release.
+
+## Audio verification
+
+Run `npm run verify:sound` after building with Chrome installed. Set `AUDIO_BROWSER=msedge` to use Edge. A blank document loads the mixer in memory, decodes all ten assets and checks their loop seams and levels. An offline audio graph measures stereo direction, overlapping transients, master gain, mute and the ceiling intercom at 44.1 and 48 kHz. The check does not open the game, access a microphone, play through speakers or save audio.
 
 [Asset credits](public/credits.txt) · [ThreeBlood](https://github.com/ThreeNativeHQ/threeblood/tree/521727c5d89a6713236122b284017fab78d02db3) · [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.23)

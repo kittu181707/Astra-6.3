@@ -10,12 +10,14 @@
     "check": "node tools/build.mjs --check",
     "art": "node tools/scenery.mjs",
     "verify": "node tools/verify.mjs",
+    "verify:sound": "node tools/verify-sound.mjs",
     "verify:http": "node tools/verify-http.mjs",
     "preview": "node tools/serve.mjs",
     "host": "node tools/build.mjs --host-only",
     "probe": "node tools/build.mjs --probe"
   },
   "devDependencies": {
+    "playwright-core": "1.66.1",
     "sharp": "0.35.6"
   }
 }
