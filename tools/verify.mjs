@@ -7,6 +7,7 @@ import {gunzipSync} from 'node:zlib'
 import { expand, marketBytes, deltaLCM } from '../dist/market-format.js'
 import {createHash} from 'node:crypto'
 import sharp from 'sharp'
+import {checkFloor} from './space-check.mjs'
 const base=resolve('dist')
 const file=p=>join(base,p)
 const source=p=>read(file(p),'utf8')
@@ -36,7 +37,7 @@ for(const name of files){
    assert(width*height*4<=32*1024*1024,'decoded image exceeds the texture upload budget: '+name)
    if(name.endsWith('labels.webp'))assert.deepEqual([width,height],[640,512],'expected 5 × 4 product atlas')
    if(name.endsWith('stock.webp'))assert.equal(width*3,height*4,'invalid atlas ratio')
-   if(name.endsWith('radiance.png'))assert.deepEqual([width,height],[1024,1280],'invalid light probes')
+   if(name.endsWith('radiance.png'))assert.deepEqual([width,height],[1024,1760],'invalid light probes')
    await s.resize(8).raw().toBuffer()
  }
  if(ext==='.woff2')assert.equal(read(file(name)).subarray(0,4).toString(),'wOF2')
@@ -95,7 +96,7 @@ const ui=['hud.js','main.js','input-host.js'].map(source).join('\n')
 for(const [,key]of ui.matchAll(/\$\('([a-zA-Z0-9-]+)'\)/g)){
  assert(ids.includes(key)||ui.includes('id="'+key+'"')||ui.includes("cta('"+key+"'"),'missing element '+key)
 }
-for(const f of ['intercom.mp3','closing.mp3','roof.mp3','storm.mp3','call.mp3','snarl.mp3','casters.mp3','cold.mp3','hollow.mp3','breaker.mp3','skid.mp3','parcel.mp3','impact.mp3','drawer.mp3','bell.lcm','labels.webp','title.webp','till.webp','stock.webp','radiance.png','bounce.png','grain.webp','terrazzo.webp']){
+for(const f of ['intercom.mp3','closing.mp3','roof.mp3','storm.mp3','call.mp3','snarl.mp3','warning.mp3','arrival.mp3','details.mp3','casters.mp3','cold.mp3','hollow.mp3','breaker.mp3','skid.mp3','parcel.mp3','impact.mp3','drawer.mp3','bell.lcm','labels.webp','title.webp','till.webp','stock.webp','radiance.png','bounce.png','grain.webp','terrazzo.webp']){
  assert(statSync(file('assets/'+f)).size>1000,f)
 }
 const wasm=read(file('app.wasm'))
@@ -153,6 +154,7 @@ for(const [role,expected]of [[1,1],[2,1],[3,1],[4,1],[6,4],[7,1],[8,1],[9,1],[10
 console.log({groups:count,vertices:v,uniqueTriangles:t,instances:inst,allTriangles:total,decodedBytes:buf.byteLength})
 assert.equal(store.zones.length,9)
 assert.equal(store.goods.length,19)
+checkFloor(store)
 for(const [i,item]of store.goods.entries()){
  if(i<18)assert.equal(item.dept,Math.floor(i/2))
  const distance=Math.min(...store.props.map(([x,z,w,d])=>Math.hypot(Math.max(0,Math.abs(x-item.x)-w),Math.max(0,Math.abs(z-item.z)-d))))

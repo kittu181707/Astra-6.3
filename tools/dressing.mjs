@@ -1,5 +1,5 @@
 // Display dressing in the existing prop footprints. No invisible obstacles.
-import {data} from './layout.mjs'
+import {data,extension} from './layout.mjs'
 import {pi,tau,sides,rnd,rand,pick,zero,add,pose,point,current,group,at,rod,cyl,quad,ground,face,box,oval,pipe,ring,tint,dim,uvRegion} from './geometry.mjs'
 import {iron,brass,black,steel,enamel,trim,halo,sign,vine,leaves} from './station.mjs'
 
@@ -148,8 +148,8 @@ function walls(){
      sign(11,0,.04,0,6.2,1.157,green,false)
      for(const j of sides)framed(j>0?'bell':'orchard',[j*4.76,.04,-.067],0,1.937,0,true)
    })
-   framed(d<0?'bell':'notice',[d*1.06,1.92,-29.341],0,1.15,d*.036,true)
-   for(let z of [-21.5,-12.159,-4.44,4.23,14.13,23.7]){
+   framed(d<0?'bell':'notice',[d*1.06,1.92,-29.341-extension],0,1.15,d*.036,true)
+   for(let z of [-47.3,-32.8,-21.5,-12.159,-4.44,4.23,14.13,23.7]){
      at([d*19.57,4.19,z],-d*pi*.5,()=>{
        const broken=z===-4.44||z===23.7
        for(let j of sides)rod([j*1.16,0,0],[j*1.16,.914,0],.057,iron,6)
@@ -166,6 +166,9 @@ function walls(){
 }
 function kiosk(){
  group('The closed service window and the pineapple counter')
+ at([0,0,-extension],0,serviceDesk)
+}
+function serviceDesk(){
  for(let d of sides){
    const x=d*1.792
    box([x,1.715,-29.36],[.136,3.408,.27],enamel)

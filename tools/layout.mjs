@@ -27,12 +27,28 @@ function switchgear(){
 export function stillFixtures() {
   return 'namespace checkout\n' + fixtureSource() + switchgear()
 }
+const {north,south}=data.floor
+export const extension=-north-30
+export const depth=south-north
+export const bays=depth/7.5
+export const refugeLamps=data.refuges.rows.flatMap(z=>[-1,1].map(d=>[data.refuges.x*d,z]))
+function floorRules(){
+  const {x,rows,radius}=data.refuges
+  const radii=rows.map(z=>'    if sq(dx,z - ('+f(z)+')) <= '+f(radius*radius)+' { return true }').join('\n')
+  return `const NORTH: f64 = ${f(north)}
+priv fn inRefuge(x: f64, z: f64) -> bool {
+    let dx = x.abs() - ${f(x)}
+${radii}
+    false
+}
+`
+}
 function fixtureSource(){
   return vec('fixtures','Rect',data.props.map(([x,z,w,d,h])=>'Rect { x: '+f(x)+', z: '+f(z)+', w: '+f(w)+', d: '+f(d)+', h: '+f(h)+' }'))
 }
 export function layout() {
   const points = data.props.flatMap(([x,z,w,d,,type]) =>
-    ['pier','shelf','island','crown'].includes(type) ? [-1,1].flatMap(i=>[-1,1].map(j=>[x+i*(w+0.66),z+j*(d+0.66)])) : [])
+    ['pier','shelf','island','crown','pallet'].includes(type) ? [-1,1].flatMap(i=>[-1,1].map(j=>[x+i*(w+0.66),z+j*(d+0.66)])) : [])
   // Offline visibility graph, in metres, for the clerk's line-of-sight queries.
   const clear = ([x,z],[u,v])=>data.props.every(([a,b,w,d])=>{
     const dx=(u-x)||1e-9, dz=(v-z)||1e-9
@@ -49,6 +65,6 @@ export function layout() {
     vec('nodes','Point',nodes.map(([x,z])=>'Point { x: '+f(+x.toFixed(3))+', z: '+f(+z.toFixed(3))+' }'))+
     vec('paths','f64',cost.map(row=>row.map(x=>x.toFixed(2)).join(',')))+
     vec('stock','Point',data.goods.map(o=>'Point { x: '+f(o.x)+', z: '+f(o.z)+' }'))+
-    fixtureSource()+switchgear()+
+    floorRules()+fixtureSource()+switchgear()+
     vec('spills','Loose',data.loose.map(([x,z,k])=>'Loose { x: '+f(x)+', z: '+f(z)+', vx: 0.0, vz: 0.0, y: 0.0, vy: 0.0, spin: 0.0, kind: '+k+' }'))
 }

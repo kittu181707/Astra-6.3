@@ -10,10 +10,10 @@ const markup=(id,s)=>{const el=$(id);if(el.dataset.value!==s){el.innerHTML=s;el.
 const meter=(id,x)=>$(id).style.transform='scaleX('+Math.max(0,Math.min(1,x))+')'
 const map=$('map').getContext('2d')
 const yawAngle=(dx,dz)=>Math.atan2(dx,-dz)
-let goods,zones,props,lastEvent=0,lastCount=0,lastOrder='',lastMap=-100,fade=0,caption='',red=false
+let goods,zones,props,refuges,floor,lastEvent=0,lastCount=0,lastOrder='',lastMap=-100,fade=0,caption='',red=false
 const colors=['#f77852','#a8cf76','#80dfeb','#eabc70','#fedb68','#81c4cd','#dc9b82','#df9de6','#87e9aa']
 export function stock(store){
- ;({goods,zones,props}=store)
+ ;({goods,zones,props,refuges,floor}=store)
  audioLayout(store)
 }
 let whispers=[]
@@ -34,7 +34,7 @@ function product(id,done){
  const art='style="background-position:'+(id%5)*25+'% '+Math.floor(id/5)*100/3+'%"'
  const image=done?icon('check'):''
  const z=zones[i.dept]
- return '<li class="'+(done?'done':'')+'"><div class="product" aria-hidden="true" '+art+'>'+image+'</div><div><b>'+i.name+'</b><small>'+(id===18?'Back of the store':z.code+' · '+z.name)+'</small><small class="clue">'+i.color+' · '+i.pack+'</small></div></li>'
+ return '<li class="'+(done?'done':'')+'"><div class="product" aria-hidden="true" '+art+'>'+image+'</div><div><b>'+i.name+'</b><small>'+(id===18?'Back of the store':z.code+' · '+(i.z< -27?'Receiving':z.name))+'</small><small class="clue">'+i.color+' · '+i.pack+'</small></div></li>'
 }
 function receipt(h,items,complete){
  const key=h[3]+' '+items.map(i=>i+'-'+h[36+i]).join('|')
@@ -51,7 +51,8 @@ function receipt(h,items,complete){
 // North-up plan. The white chevron is the steering direction and the little
 // cone follows the camera so panning cannot change movement.
 function drawMap(h,targets){
- const g=map,x=177,z=193,k=6.13
+ const north=floor.north+2.05,south=floor.south-2.4
+ const k=355/(south-north),g=map,x=176,z=20-north*k
  const X=u=>x+u*k,Z=v=>z+v*k
  g.clearRect(0,0,352,395)
  g.save()
@@ -60,9 +61,9 @@ function drawMap(h,targets){
    g.fillStyle=c
    g.fillRect(X(x1),Z(z1),k*(x2-x1),k*(z2-z1))
  }
- rectangle(-20,-28.5,20,27.6,'#4a6364')
+ rectangle(-20,north,20,south,'#4a6364')
  for(let i=0;i<9;i++){
-   const d=i%3,m=Math.floor(i/3),a=[-20,-10,10,20],b=[20.35,6.35,-9.3,-28.5]
+   const d=i%3,m=Math.floor(i/3),a=[-20,-10,10,20],b=[20.35,6.35,-9.3,north]
    rectangle(a[d],b[m+1],a[d+1],b[m],h[55+i]?'#482327':colors[i]+'24')
    if(h[55+i]){
      g.strokeStyle='#ff9b8244';g.lineWidth=1.62;g.beginPath()
@@ -79,7 +80,7 @@ function drawMap(h,targets){
  g.textAlign='center'
  g.font='600 19px Mono,monospace'
  for(let i=0;i<zones.length;i++){
-   const zone=zones[i],xanchor=i%3===0?26:i%3===1?176:325
+   const zone=zones[i],xanchor=i%3===0?50:i%3===1?176:302
    g.fillStyle=h[55+i]?'#eb9487':colors[i]
    g.fillText(zone.code,xanchor,Z(zone.z))
  }
@@ -94,13 +95,21 @@ function drawMap(h,targets){
    g.beginPath();g.arc(X(u),Z(v),r,0,2*Math.PI)
    g.fillStyle=c;g.fill();g.strokeStyle=border;g.lineWidth=3;g.stroke()
  }
+ for(const v of refuges.rows)for(const u of [-refuges.x,refuges.x]){
+   const r=k*refuges.radius
+   if(h[64]>.09||h[66])marker(u,v,r+4,'#60ffba38','#6afdb366')
+   marker(u,v,r,'#0e5344','#78ffca')
+   g.fillStyle='#baffe4'
+   g.fillRect(X(u)-5.1,Z(v)-1.6,10.2,3.2)
+   g.fillRect(X(u)-1.6,Z(v)-5.1,3.2,10.2)
+ }
  for(const i of targets){
    const p=goods[i]
    if(i===h[17])marker(p.x,p.z,14+Math.sin(5*h[2])*2,'#fcae3530','#ffd968')
    marker(p.x,p.z,7.3,'#ffda50')
  }
  if(!targets.length)marker(0,23.12,10.35,'#5df69e','#f1ffdb')
- if(h[55]||h[56]||h[57]){
+ if(h[66]===1){
    marker(h[12],h[13],10.62,h[14]>0?'#33c2d1':'#ff3e29')
    g.fillStyle='white'
    for(let side of [-1,1])g.fillRect(X(h[12])+side*3-1,Z(h[13])-3,2.5,5)
@@ -121,8 +130,8 @@ function callout(h){
   8:'',
   9:'Boost',
   10:'Go!',
-  13:'Clerk stunned · 4s',
-  14:'The whole store is dark',
+  13:'Flash protection · 4s',
+  14:'Blackout · Green lamps still work',
   15:'Return to the green lane'
  }
  if(m===3){
@@ -159,12 +168,15 @@ function guide(h,complete,threat){
  const slide=mobile?'the skid button':pad?'B':'Shift or right click'
  const lamp=mobile?'Tap the bolt':pad?'Press X':'Press F'
  if(h[0]===0||t<1.8)return move+' · '+grab.toLowerCase()+' to grab'
- if(threat&&h[9]>.99)return lamp+' to stun the clerk'
+ if(h[67])return 'Safe under the green light'
+ if(h[64]>.09||threat){
+    if(h[9]>.99)return lamp+' to flash · Green crosses mark safety'
+    return 'Get under a green cross or reach a lit aisle'
+ }
  if(complete)return 'Follow the arrow to the green checkout lane'
  if(h[3]===3)return 'Grab the pineapple at the far end · Get back alive'
  if(h[11]>.23)return 'Release to boost!'
  if(t<13&&h[18]===0)return 'Gold dots mark the items on your list'
- if(h[18]>0&&h[3]===0&&h[28]&&t<40)return 'The Clerk hunts in dark aisles · '+lamp.toLowerCase()+' to flash'
  if(h[25]===0&&t<47)return 'Hold '+slide+' to drift · Release to boost'
  if(h[28])return 'Dark aisle · Keep moving'
  if(h[0]===1&&h[1]<17)return 'Time is running out'
@@ -175,9 +187,10 @@ export function display(h,now){
  let targets=order.filter(i=>!h[36+i])
  let complete=targets.length===0
  receipt(h,order,complete)
- let freeze=h[14]>.01
- let distance=Math.hypot(h[12]-h[4],h[13]-h[5])
- let threat=h[28]&&distance<10.2&&!freeze?distance:0
+ const warning=h[64]>.09&&h[65]>0
+ const remaining=Math.max(0,h[65]-h[64])
+ const distance=h[66]===1?Math.hypot(h[12]-h[4],h[13]-h[5]):0
+ const threat=h[66]===1?Math.max(.1,distance):0
  let t=h[0]===0?154-Math.min(8,h[31]-1)*8:Math.ceil(h[1])
  set('time',String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'))
  $('clock').classList.toggle('low',t<=20)
@@ -196,14 +209,20 @@ export function display(h,now){
  $('notice').classList.toggle('bad',red&&!speaker)
  directions(h)
  const id=(h[5]>6.35?0:h[5]<-9.3?6:3)+(h[4]<-10?0:h[4]>10?2:1)
- set('sector',h[5]>20.35?'Checkout':zones[id].name)
+ set('sector',h[67]?'Safe light':h[5]>=20.35?'Checkout':h[5]<-27?'Receiving':zones[id].name)
  set('rate',Math.round(h[8]*3.6).toString())
  set('drift-hint',h[10]>.01?'Boost':h[11]>.23?'Release to boost':inputKind()==='pad'?'B · Drift':'Shift · Drift')
  meter('boost',h[10]>0?h[10]/.78:h[11])
  meter('battery',h[9])
  set('flash-hint',h[9]>.999?inputKind()==='pad'?'X':inputKind()==='touch'?'Ready':'F':Math.ceil((1-h[9])/.083)+'s')
- $('danger').hidden=!threat
- if(threat){
+ const danger=$('danger')
+ danger.hidden=!(threat||warning)
+ danger.classList.toggle('rising',warning)
+ if(warning){
+    // Show the same escape window for muted players without locating the Clerk.
+    danger.style.setProperty('--remaining',remaining/h[65])
+    set('warning',remaining>.16?'Reach light · '+(Math.ceil(remaining*10)/10).toFixed(1)+'s':'Reach light now')
+ }else if(threat){
     const bearing=yawAngle(h[12]-h[4],h[13]-h[5])-h[7]
     const angle=Math.atan2(Math.sin(bearing),Math.cos(bearing))
     const side=Math.abs(angle)>2.35?'behind':Math.abs(angle)<.78?'ahead':angle<0?'left':'right'
@@ -215,7 +234,7 @@ export function display(h,now){
  $('edge').classList.toggle('hunt',!!threat)
  $('plan').classList.toggle('blackout',h[28]>0)
  $('zap').disabled=h[9]<.999
- $('edge').style.opacity=Math.min(1,(threat?Math.max(.3,1-distance/11):0)+h[15]*2)
+ $('edge').style.opacity=Math.min(1,(threat?Math.max(.3,1-distance/11):warning?.44*h[64]/h[65]:0)+h[15]*2)
  set('tips',guide(h,complete,threat))
  if(now-lastMap>=40){drawMap(h,targets);lastMap=now}
  soundState(h,threat)

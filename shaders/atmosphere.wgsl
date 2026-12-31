@@ -7,7 +7,7 @@ fn lcAtmosphere(p: vec3f, eye: vec3f, lamp: vec4f, time: vec4f, clerk: vec4f, st
     let border = smoothstep(vec2f(.0),vec2f(.22,.17),.5-abs(fract(bay)-.5));
     let dip = step(0.974,sin(time.x*1.16+phase*3.1))*step(-0.35,cos(time.x*28. + phase));
     let pulse = 0.965 + 0.035*sin(time.x*8.+phase) - .52*dip;
-    let power = on*mix(1.,pulse,time.w*border.x*border.y);
+    let power = on*mix(1.,pulse,time.w*border.x*border.y*(1.-lcRefuge(p)));
     let glow = lcBeam(p,lamp,stops);
     let reach = distance(p,eye);
     let ray = (p-eye)/max(reach,0.001);
@@ -30,7 +30,7 @@ fn lcAtmosphere(p: vec3f, eye: vec3f, lamp: vec4f, time: vec4f, clerk: vec4f, st
         scatter += lcAperture(along,stops)*exp(-cone*2.1)*smoothstep(-.02,.26,along)/(1.+along*along*.29);
         shaft += lcWindow(q)*smoothstep(.0,3.1,q.y)*(1.-smoothstep(-5.,5.,q.x));
     }
-    let shafts = shaft*(.0045+.0031*power+.026*lcSkyPulse(time))*stepSize+.51*backlight;
+    let shafts = shaft*(.0045+.0031*power+.026*lcSkyPulse(time))*stepSize+(.51+1.34*smoothstep(.49,.82,clerk.w))*backlight;
     var spill = scatter*.074*stepSize*(1.+lamp.w);
     // A brief, local arc, followed by heat bleeding off the failed relay.
     if (fault.w < 1.1 && time.w>.5) {

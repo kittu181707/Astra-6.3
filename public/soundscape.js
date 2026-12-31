@@ -1,13 +1,13 @@
 // Playback only. The listener follows the trolley, but its ears follow the camera.
 // One world bus for continuous sources, one for short cues, one shared station tail.
-const clips=['intercom','closing','casters','hollow','cold','impact','drawer','breaker','skid','parcel','roof','storm','call','snarl']
+const clips=['intercom','closing','casters','hollow','cold','impact','drawer','breaker','skid','parcel','roof','storm','call','snarl','warning','arrival','details']
 const buffers=new Map(), loops=new Map()
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n))
 const random=(a,b)=>a+Math.random()*(b-a)
 let ctx,master,world,transient,roomSend,air,rub,hiss,enabled=true,active=false,facilities=[]
-let beatAt=0,lastAlert=false,clockAt=-1,drifting=false,skidAt=-1,updateAt=0,rumbleAt=0,boltAt=0
+let beatAt=0,clockAt=-1,drifting=false,skidAt=-1,updateAt=0,rumbleAt=0
 let stormIndex=-1,stormSource=null,callSource=null
-let lastPower=0,duckUntil=0,level=.8,scare=.88,quiet=false,idleTimer
+let lastPower=0,duckUntil=0,level=.8,ambience=1,scare=.88,quiet=false,idleTimer
 const tune=(param,value,t=.066)=>param.setTargetAtTime(value,ctx.currentTime,t)
 const gain=(v=1)=>{
  const node=ctx.createGain()
@@ -115,6 +115,9 @@ function setup(){
  roomSend=stationTail()
  hiss=noise()
  air=bed('air',hiss)
+ const dock=bed('dock',hiss,{stereo:true,wet:.32,offset:1.26,rate:.73})
+ dock.f.type='bandpass'
+ dock.f.Q.value=3.2
  rub=bed('rub',hiss,{wet:.12,offset:.63})
  rub.f.type='bandpass'
  rub.f.Q.value=2.1
@@ -122,6 +125,8 @@ function setup(){
 }
 export function mix(settings){
  level=Number.isFinite(settings.volume)?clamp(settings.volume/100):.8
+ // Reserve a little headroom for people who want the distant details louder.
+ ambience=Number.isFinite(settings.ambience)?clamp(settings.ambience/100)*1.25:1
  scare=Number.isFinite(settings.clerkVolume)?clamp(settings.clerkVolume/100):.88
  quiet=settings.nightAudio===true
  announcements=settings.announcements!==false
@@ -145,12 +150,14 @@ export function unlock(value){
    try{setup()}catch{void ctx?.close();ctx=null;return}
  }
  if(enabled)resume()
- else{stopSpeaker();stopCall();idle(130)}
+ else{stopSpeaker();stopCall();cancelHaunt();stopDefeat();stopDetail();idle(130)}
  tune(master.gain,enabled?level:0,.018)
  tune(world.gain,active&&enabled?1:0,.04)
 }
 export function audioLayout(data){
  stock=data.goods
+ acoustics(data)
+ lamps=data.refuges?.rows.flatMap(z=>[[-data.refuges.x,z],[data.refuges.x,z]])||[]
  facilities=data.props.filter(q=>q[4]>=1.7 && q[5]!=='wall')
 }
 export function ambient(play,reset=false){
@@ -158,6 +165,9 @@ export function ambient(play,reset=false){
  if(!play||reset){
    stopSpeaker()
    stopCall()
+   cancelHaunt()
+   stopDetail()
+   if(relay)tune(relay.amp.gain,0,.018)
    if(stormSource){
      const node=stormSource
      stormSource=null
@@ -166,13 +176,16 @@ export function ambient(play,reset=false){
    }
  }
  if(reset){
+    stopDefeat()
     opening=true;visits++
     stormIndex=-1
     duckUntil=0
-    beatAt=boltAt=rumbleAt=updateAt=0
+    nextDetail=rumbleAt=updateAt=0
+    previousSlot=-1
+    manifest=false
     lastPower=0
     clockAt=skidAt=-1
-    lastAlert=drifting=false
+    drifting=false
  }
  if(!ctx)return
  tune(world.gain,enabled&&play?1:0,.045)
@@ -180,7 +193,7 @@ export function ambient(play,reset=false){
  else{
    idle(3400)
    for(const loop of loops.values())tune(loop.amp.gain,0,.036)
-   lastAlert=drifting=false
+   drifting=false
  }
 }
 export function disposeSound(){
@@ -221,11 +234,11 @@ function tone(f,end,dur,volume,wave='sine',delay=0,pan=0,dest=transient,wet=.13)
  src.frequency.exponentialRampToValueAtTime(end,t+dur)
  src.start(t);src.stop(t+dur+.01)
 }
-function rush(hz,end,dur,amount,type='bandpass',delay=0,pan=0,dest=transient){
+function rush(hz,end,dur,amount,type='bandpass',delay=0,pan=0,dest=transient,wet=.16){
  const src=ctx.createBufferSource(),f=biquad(type,hz)
  src.buffer=hiss
  src.loop=true
- const t=envelope(src.connect(f),dur,amount,delay,pan,.16,dest,.013)
+ const t=envelope(src.connect(f),dur,amount,delay,pan,wet,dest,.013)
  f.frequency.setValueAtTime(hz,t)
  f.frequency.exponentialRampToValueAtTime(end,t+dur)
  src.start(t,random(0,1.55));src.stop(t+dur+.01)
@@ -306,15 +319,147 @@ function callLane(x,z,yaw,delay=.57){
  aimCall(x,z,Math.cos(yaw),Math.sin(yaw))
  src.start(ctx.currentTime+delay)
 }
+// The simulation owns the countdown. Never schedule the slam on an audio
+// timer. A cart that reaches light on the last frame must hear it fall away.
+let tension=null,impact=null,manifest=false,lastAge=0
+function voice(wet,dest=world){
+ const amp=gain(0)
+ soundField(amp,dest,0,wet)
+ return {amp,sources:[]}
+}
+function fadeVoice(v){
+ if(!v)return
+ const now=ctx.currentTime
+ tune(v.amp.gain,0,.009)
+ for(const src of v.sources)src.stop(now+.065)
+}
+function cancelHaunt(){
+ fadeVoice(tension)
+ fadeVoice(impact)
+ tension=impact=null
+ lastAge=beatAt=0
+}
+function feed(v,name,vol,rate,offset=0,delay=0,pan=0){
+ const buffer=buffers.get(name)
+ if(!buffer||offset>=buffer.duration)return false
+ const src=ctx.createBufferSource()
+ src.buffer=buffer
+ src.playbackRate.value=rate
+ soundField(src.connect(gain(vol)),v.amp,pan)
+ src.start(ctx.currentTime+delay,offset)
+ v.sources.push(src)
+ return true
+}
+function heartbeat(out,amount,interval){
+ if(ctx.currentTime<beatAt)return
+ // A midrange knock carries the pulse on speakers that cut the sub bass.
+ tone(93,39,.29,.265*amount,'sine',0,0,out,.0)
+ tone(196,84,.123,.082*amount,'triangle',.002,0,out,.0)
+ tone(76,43,.24,.198*amount,'sine',.135,0,out,.0)
+ beatAt=ctx.currentTime+interval
+}
+function swell(blackout){
+ const v=voice(.16)
+ // Independent of decoding, so even a cold audio cache has a warning.
+ const pressure=ctx.createOscillator()
+ pressure.type='triangle'
+ pressure.frequency.value=44
+ pressure.connect(gain(.081)).connect(v.amp)
+ pressure.start()
+ const breath=ctx.createBufferSource(),filter=biquad('bandpass',490,2)
+ breath.buffer=hiss
+ breath.loop=true
+ const stereo=ctx.createStereoPanner?.()
+ breath.connect(filter).connect(gain(.105)).connect(stereo||v.amp)
+ if(stereo)stereo.connect(v.amp)
+ breath.start(0,random(0,1.6))
+ v.sources.push(pressure,breath)
+ // In the last dark run a second, slower intake seems to cross behind
+ // you. It shares the cancellable warning bus and never starts a reveal.
+ if(blackout){
+   const back=biquad('lowpass',1190)
+   back.connect(gain(.19)).connect(v.amp)
+   const echo={amp:back,sources:v.sources}
+   feed(echo,'hollow',1,.78,.43,0,random(0,1)<.5?-.82:.82)
+ }
+ return Object.assign(v,{pressure,filter,stereo,loaded:false})
+}
+function reveal(h){
+ stopSpeaker()
+ const v=voice(.36)
+ const blackout=h[0]===5
+ const dx=h[12]-h[4],dz=h[13]-h[5]
+ const pan=.84*(dx*Math.cos(h[7])+dz*Math.sin(h[7]))/Math.max(1,Math.hypot(dx,dz))
+ // Heavy central transient under the directional, ragged inhale.
+ if(!feed(v,'arrival',1.14,blackout?.71:.81))feed(v,'impact',.82,.66)
+ feed(v,'snarl',.74,random(.72,.86),0,.035,pan)
+ if(blackout)feed(v,'arrival',.29,.9,0,.186,-pan)
+ tone(112,31,1.18,.45,'sine',.012,0,v.amp,0)
+ tone(252,67,.81,.16,'triangle',.024,pan,v.amp,0)
+ rush(194,3490,.55,.48,'bandpass',.018,pan,v.amp,0)
+ beatAt=ctx.currentTime+.28
+ return v
+}
+function haunt(h){
+ const visible=h[66]===1,age=h[64],lead=h[65]
+ const amount=scare*(quiet?.54:1)
+ if(visible){
+   if(!manifest){
+     fadeVoice(tension)
+     tension=null
+     impact=reveal(h)
+     duckUntil=ctx.currentTime+.52
+   }
+   // Resuming a paused chase restores its heartbeat without another slam.
+   impact??=voice(.14)
+   tune(impact.amp.gain,amount,.005)
+   heartbeat(impact.amp,.84,.46+.033*Math.min(9,Math.hypot(h[12]-h[4],h[13]-h[5])))
+ }else if(age>0&&lead>0){
+   if(manifest||age<lastAge)cancelHaunt()
+   const p=clamp(age/lead)
+   const v=tension??=swell(h[0]===5)
+   // Seek into the rise on resume or late decode. Leave a short drop to
+   // near-silence just before the reveal, and keep a pulse if it is delayed.
+   const span=lead-.135
+   if(!v.loaded&&buffers.has('warning')&&age<span){
+     const rate=buffers.get('warning').duration/span
+     v.loaded=feed(v,'warning',.63,rate,age*rate)
+   }
+   const gap=lead-age<.13&&age<lead-.003
+   tune(v.amp.gain,amount*(gap?.035:.53+.47*p),gap?.013:.044)
+   tune(v.pressure.frequency,44+39*p*p)
+   tune(v.filter.frequency,455+1930*p*p)
+   if(v.stereo)tune(v.stereo.pan,Math.sin(9*p-1)*.56)
+   if(!gap)heartbeat(v.amp,.66+.38*p,.81-.47*p)
+ }else if(impact||tension){
+   const escaped=manifest||lastAge>.72
+   cancelHaunt()
+   // Relay click and a short falling breath when a real light saves you.
+   if(escaped&&!h[28]){
+     tone(634,326,.127,.049*amount,'triangle',.018,0,world,.06)
+     rush(1240,115,.63,.118*amount,'lowpass',0,0,world,.11)
+   }
+ }
+ manifest=visible
+ lastAge=age
+}
+let defeat=null
+function stopDefeat(){
+ fadeVoice(defeat)
+ defeat=null
+}
 function attack(accent){
  stopSpeaker()
  stopCall()
- if(!sample('snarl',.82*scare*accent,.905,0,.39)){
-   sample('hollow',.91*scare*accent,.755,0,.55,.68,0,2.91)
- }
- rush(95,2850,.83,.308*scare*accent)
- tone(94,33,1.55,.31*scare*accent)
- tone(220,63,.78,.108*scare*accent,'triangle')
+ stopDefeat()
+ // The caught cue may decay on the result screen, but never into a retry.
+ defeat=voice(.39,transient)
+ const out=defeat.amp
+ tune(out.gain,scare*accent,.003)
+ if(!feed(defeat,'snarl',.82,.905))sample('hollow',.91,.755,0,0,.68,0,2.91,out)
+ rush(95,2850,.83,.308,'bandpass',0,0,out,0)
+ tone(94,33,1.55,.31,'sine',0,0,out,0)
+ tone(220,63,.78,.108,'triangle',0,0,out,0)
 }
 function pickup(h){
  const id=h[23],item=stock[id]
@@ -346,7 +491,7 @@ function pickup(h){
  if(zone<9 && !(lastPower&(1<<zone)))cutPower(side*.7,.149)
  if(h[17]===19)callLane(h[4],h[5],h[7])
  if(zone===9)tone(1313,1307,1.14,.12,'sine',.13)
- if(lastPower===0&&performance.now()>=nextWarning && speak(1,.46)){
+ if(!h[28]&&lastPower===0&&performance.now()>=nextWarning && speak(1,.46)){
    nextWarning=performance.now()+100000
  }
 }
@@ -413,12 +558,153 @@ function position(loop,dx,dz,co,si){
  }else if(loop.stereo)tune(loop.stereo.pan,clamp(right*.86,-1,1))
  return back
 }
-function fridge(id,x,z,co,si,from,to,off){
+// A single dry mono reel contains eight three-second slots. Choose a real
+// fixture as each sound's source, then keep it in the room as the view turns.
+let emitters=[],detail=null,nextDetail=0,previousSlot=-1
+// Match short transients by their busiest 200 ms, not the silence between steps.
+const detailGain=[.51,.36,.089,.28,.30,.47,.52,.50,.22]
+function acoustics({floor,props}){
+ emitters=[]
+ if(!floor)return
+ for(const [x,z,w,d,,kind]of props){
+   if(kind==='shelf'||kind==='pallet'){
+     const side=Math.sign(x)
+     emitters.push({x:x-side*(w+.28),z:z+d-.4,slots:kind==='pallet'?[1,2,4]:[0,1,4]})
+     emitters.push({x:x+side*(w+.31),z:z-d+.6,slots:[5,6,7]})
+   }else if(kind==='pier'){
+     emitters.push({x:x-Math.sign(x),z,slots:[0,2,7]})
+   }else if(kind==='till'){
+     emitters.push({x,z:z-d,slots:[0,1,3]})
+   }
+ }
+ for(const z of [-7.4,2.6,9.7,17.1])emitters.push({x:19.08,z,slots:[8]})
+ for(const side of [-1,1]){
+   for(let z=floor.north+5;z< -25;z+=8.36)emitters.push({x:19.28*side,z,slots:[1,3]})
+   emitters.push({x:18.94*side,z:14.3,slots:side===1?[2,3]:[1,3]})
+   emitters.push({x:6.3*side,z:15,slots:[5,6,7]})
+   emitters.push({x:3.8*side,z:floor.north+5,slots:[5,6,7]})
+ }
+}
+function stopDetail(){
+ if(!detail)return
+ tune(detail.amp.gain,0,.014)
+ detail.src.stop(ctx.currentTime+.08)
+ detail=null
+}
+// A fridge drain makes a short splash and a rising, damped air bubble.
+// Synthesize the return drop separately so spacing varies on each visit.
+function condensate(){
+ const sr=ctx.sampleRate,buf=ctx.createBuffer(1,Math.ceil(sr*2.32),sr)
+ const a=buf.getChannelData(0)
+ for(const [when,strength] of [[.09,1],[random(.56,1.66),random(.26,.63)]]){
+   const pitch=random(714,1118)
+   const first=Math.round(when*sr)
+   for(let j=0;j<sr*.36;j++){
+     const t=j/sr
+     const phase=6.2831853*pitch*(t+.64*t*t)
+     const cavity=Math.sin(phase)*Math.exp(-57*t)+.28*Math.sin(phase*1.78)*Math.exp(-108*t)
+     const splash=random(-1,1)*.26*Math.exp(-264*t)
+     a[first+j]=strength*(1-Math.exp(-910*t))*(.71*cavity+splash)
+   }
+ }
+ return buf
+}
+function playDetail(slot,x,z){
+ const buffer=slot===8?condensate():buffers.get('details')
+ if(!buffer)return
+ const src=ctx.createBufferSource(),amp=gain(0),f=biquad('lowpass',5700)
+ const stereo=ctx.createStereoPanner?.()
+ src.buffer=buffer
+ src.playbackRate.value=random(.83,1.08)
+ src.connect(f).connect(amp)
+ soundField(stereo?amp.connect(stereo):amp,world,0,slot>=5?.36:.26)
+ const node=detail={src,amp,f,stereo,slot,x,z,start:ctx.currentTime}
+ src.onended=()=>{if(detail===node)detail=null}
+ src.start(ctx.currentTime,slot===8?0:slot*3,Math.min(2.955,buffer.duration))
+ previousSlot=slot
+}
+function aimDetail(x,z,co,si,duck){
+ if(!detail)return
+ const {slot,start}=detail
+ const along=clamp((ctx.currentTime-start)*.485)
+ const dx=detail.x-x-(slot===4?Math.sign(detail.x)*along*2.24:0)
+ const dz=detail.z-z+(slot===5?2.45:slot===6?-2.63:0)*along
+ const rear=Math.max(0,position(detail,dx,dz,co,si))
+ const d=Math.hypot(dx,dz),behind=blocked(x,z,dx,dz)
+ const falloff=1/(1+.083*Math.max(0,d-2))
+ const level=ambience*detailGain[slot]*falloff*duck*(behind?.63:1)*(quiet?.72:1)
+ tune(detail.f.frequency,(behind?1800:12500)*(1-.48*rear)*falloff,.055)
+ tune(detail.amp.gain,level,.027)
+}
+function afterHours(h,co,si,duck,danger){
+ const now=ctx.currentTime,x=h[4],z=h[5]
+ if(!nextDetail)nextDetail=now+random(3.9,5.7)
+ if(!ambience||danger||pa||h[0]===0){
+   nextDetail=Math.max(nextDetail,now+2.65)
+   if(detail)stopDetail()
+   return
+ }
+ if(now>=nextDetail&&!detail&&emitters.length){
+   const choices=[]
+   for(const source of emitters){
+     const range=Math.hypot(source.x-x,source.z-z)
+     if(range<3.2||range>16.6)continue
+     for(const slot of source.slots){
+       if(slot===previousSlot||slot>=5&&slot<=7&&previousSlot>=5&&previousSlot<=7)continue
+       choices.push([slot,source.x,source.z])
+     }
+   }
+   if(choices.length)playDetail(...choices[Math.floor(Math.random()*choices.length)])
+   nextDetail=now+random(5.4,11.5)
+ }
+ aimDetail(x,z,co,si,duck)
+}
+// Each green lamp hums on a separate emergency supply. Only the nearest
+// lamp needs a voice. The spacing between lamps exceeds its audible range.
+let lamps=[],relay=null
+function lampRelay(){
+ const amp=gain(0),stereo=ctx.createStereoPanner?.()
+ for(const [frequency,weight] of [[50,1],[100,.58],[151,.24],[300,.07]]){
+   const osc=ctx.createOscillator()
+   osc.frequency.value=frequency
+   osc.connect(gain(weight)).connect(amp)
+   osc.start()
+ }
+ soundField(stereo?amp.connect(stereo):amp,world,0,.08)
+ return {amp,stereo}
+}
+function lightSound(h,co,si){
+ if(!lamps.length)return
+ let min=64,dx=0,dz=0
+ for(const [x,z] of lamps){
+   const u=x-h[4],v=z-h[5],d=u*u+v*v
+   if(d<min){dx=u;dz=v;min=d}
+ }
+ if(!relay&&min===64)return
+ relay??=lampRelay()
+ position(relay,dx,dz,co,si)
+ const approach=clamp(1-Math.sqrt(min)/8)
+ const voltage=clamp(1.24-min*.063)
+ tune(relay.amp.gain,ambience*(.012*approach+.026*voltage)*(h[28]?1:.72)*(quiet?.76:1),.12)
+}
+// In receiving, the dock shutter admits a narrow band of wind. The pitch
+// and loudness move together with each gust, independent of the chase.
+function freightDraft(h,co,si,duck){
+ const dock=loops.get('dock'),t=h[2],x=h[4],z=h[5]
+ const exposure=clamp((-z-23)/12)
+ const gust=.5+.31*Math.sin(.51*t)+.19*Math.sin(1.43*t+.8)
+ const dx=(x<0?-19.4:19.4)-x,dz=clamp(z,-48,-31)-z
+ position(dock,dx,dz,co,si)
+ const amount=exposure*(.056+.14*gust*gust)*duck/(1+.076*Math.abs(dx))
+ tune(dock.amp.gain,amount*(quiet?.65:1),.16)
+ tune(dock.f.frequency,162+gust*187,.23)
+}
+function fridge(id,x,z,co,si,from,to,off,duck){
  const loop=loops.get(id)
  if(!loop)return
  const dx=19.56-x,dz=clamp(z,from,to)-z,d=Math.hypot(dx,dz)
  position(loop,dx,dz,co,si)
- const amount=off?0:.31/(1+.043*d*d)
+ const amount=off?0:.31*duck/(1+.043*d*d)
  tune(loop.amp.gain,amount,off?.075:.23)
  tune(loop.f.frequency,off?130:420+6300/(1+d*.4),.12)
  tune(loop.src.playbackRate,(id==='dairy'?1.025:.945)*(off?.36:1),.122)
@@ -426,16 +712,16 @@ function fridge(id,x,z,co,si,from,to,off){
 function creature(h,co,si){
  const loop=loops.get('clerk')
  if(!loop)return
+ if(!h[66]){tune(loop.amp.gain,0,.015);return}
  const dx=h[12]-h[4],dz=h[13]-h[5],r=Math.hypot(dx,dz)
  const back=position(loop,dx,dz,co,si)
  const occluded=blocked(h[4],h[5],dx,dz)
- const waiting=!(h[55]||h[56]||h[57])
- const frozen=h[14]>.01 && !waiting
+ const frozen=h[14]>.01
  const proximity=clamp(1-r/16)
  const level=(.18+.94*proximity**1.43)*(h[28]?1:.79)*clamp((22-r)/6)
  const muffled=occluded?.39:1
  tune(loop.src.playbackRate,(frozen?.56:.827+.224*proximity)+(h[3]===3?.08:0),.25)
- tune(loop.amp.gain,scare*level*muffled*(frozen?.035:1)*(quiet?.78:1)*(waiting&&pa?.23:1),frozen?.021:.09)
+ tune(loop.amp.gain,scare*level*muffled*(frozen?.035:1)*(quiet?.78:1),frozen?.021:.09)
  tune(loop.f.frequency,frozen?221:occluded?626:1210+8850*proximity*(1-.54*Math.max(0,back)),.112)
 }
 function drive(h,duck){
@@ -448,11 +734,11 @@ function drive(h,duck){
  }
  tune(air.amp.gain,(.057*speed+.075*charge+h[10]*.143)*duck)
  tune(air.f.frequency,230+speed*344+charge*892)
- tune(rub.amp.gain,.148*charge*speed)
+ tune(rub.amp.gain,.148*charge*speed*duck)
  tune(rub.f.frequency,707+speed*506+charge*1803)
  if(!drifting&&charge>=.12&&now>skidAt){
    const side=clamp(Math.sin(h[6]-h[7])*2.12,-.45,.45)
-   sample('skid',(.107+.116*speed)*(quiet?.71:1),random(.65,.91),side,.19,0,0,.77,world)
+   sample('skid',(.107+.116*speed)*duck*(quiet?.71:1),random(.65,.91),side,.19,0,0,.77,world)
    skidAt=now+1.24
  }
  if(charge>=.12)drifting=true
@@ -497,38 +783,36 @@ export function soundState(h,threat){
  let power=0
  for(let k=0;k<9;k++)power|=h[55+k]<<k
  lastPower=power
- if(!ctx||!active||!enabled)return
+ if(!ctx||!active||!enabled){manifest=h[66]===1;return}
  const now=ctx.currentTime
+ // Do not quantize the reveal or escape to the slower room update.
+ haunt(h)
  if(now<updateAt)return
  updateAt=now+.031
  const angle=h[7],co=Math.cos(angle),si=Math.sin(angle)
  introduction(h)
- const hall=loops.get('hall'),duck=now<duckUntil?.48:pa?.61:1
+ const hall=loops.get('hall')
+ const p=h[65]>0?clamp(h[64]/h[65]):0
+ const danger=!!(p||h[66])
+ const duck=(now<duckUntil?.48:pa?.61:1)*(1-.77*p*p)
+ afterHours(h,co,si,duck,danger)
+ const room=ambience*duck*(detail?.66:1)
+ if(pa)tune(pa.amp.gain,(quiet?.53:.68)*(1-.92*p),.065)
  if(hall){
-   tune(hall.amp.gain,(threat?.215:h[28]?.29:.51)*duck,.168)
+   tune(hall.amp.gain,(threat?.174:h[28]?.24:.359)*room,.168)
    tune(hall.f.frequency,h[28]?790:9700,.165)
  }
- weather(h[2],h[4],h[5],co,duck,threat)
+ weather(h[2],h[4],h[5],co,room,danger)
+ freightDraft(h,co,si,room)
+ lightSound(h,co,si)
  drive(h,duck)
- fridge('freezer',h[4],h[5],co,si,7.7,19.5,h[57])
- fridge('dairy',h[4],h[5],co,si,-8.8,4.6,h[60])
+ fridge('freezer',h[4],h[5],co,si,7.7,19.5,h[57],room)
+ fridge('dairy',h[4],h[5],co,si,-8.8,4.6,h[60],room)
  creature(h,co,si)
  aimCall(h[4],h[5],co,si)
- if(threat && now>beatAt){
-   const scale=quiet?.66:1
-   tone(93,41,.27,.247*scale,'sine',0,0,world,.04)
-   tone(88,48,.25,.196*scale,'sine',.159,0,world,.04)
-   beatAt=now+.43+.049*Math.min(threat,9)
-   if(!lastAlert)rush(194,63,1.03,.46*scale,'lowpass',0,0,world)
- }
- lastAlert=!!threat
  const sec=Math.ceil(h[1])
  if((h[0]===1||h[0]===5)&&sec>0&&sec<=10&&clockAt!==sec){
    tone(sec%2?934:776,438,.078,.093,'triangle',0,0,world)
    clockAt=sec
- }
- if(!threat && !quiet && now>boltAt){
-   if(boltAt>0)sample('impact',.084,random(.56,.76),Math.random()>.5?.85:-.85,.75,0,0,0,world)
-   boltAt=now+random(13.5,26)
  }
 }

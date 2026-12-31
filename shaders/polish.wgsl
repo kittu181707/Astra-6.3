@@ -45,6 +45,8 @@ fn lcPolish(p: vec3f, eye: vec3f, tile: vec4f, micro: vec4f, mask: vec4f, lightD
     let steel = max(dot(reflect(-v,n),vec3f(-0.888,0.409,-0.213)),0.);
     let beam = pow(steel,96.)*sun*1.8;
     var ground = (mix(surface,reflection,silver)+spot*(.017+.074*wet)+beam+gloss)*mask.g*wheelShade*shade;
+    // Green emergency spill stays visible in wet tiles with reflections off.
+    ground += vec3f(.025,.275,.171)*lcRefuge(p)*(.31+base.g+.25*wet)*wheelShade;
     // Recessed wayfinding strips illuminate only when the order is complete.
     if(beacon.x>.5 && p.z>16.6 && p.z<26.3 && abs(p.x)<3.6) {
         let t = tick.x*tick.w;

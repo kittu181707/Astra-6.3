@@ -33,7 +33,7 @@ pub fn load(mut a: App, role: u64, id: u64, n: u64, elems: u64, instances: u64, 
     } else if (role >= 7 && role <= 9) || role == 15 {
         a.clerk.add(obj)
     } else { a.scene.add(obj) }
-    if role == 1 || role == 17 || role == 18 || (role >= 6 && role < 15 && role != 7) { a.parts.push(Part { node: obj,role,id }) }
+    if role == 1 || role == 17 || role == 18 || (role >= 6 && role <= 15) { a.parts.push(Part { node: obj,role,id }) }
 }
 pub fn begin(mut a: App, code: u64, night: u64, quality: u32) {
     a.run = shift(code,night)
@@ -65,6 +65,12 @@ priv fn aim(cam: three.Object3D, s: Shift, aspect: f64, motion: f64) {
 
 priv fn dress(part: Part, s: Shift, t: f64, reach: f64, motion: f64) {
     let obj = part.node
+    // Set child visibility too. The WebGL renderer consumes flattened batches,
+    // and the reflection pass must hide the wisps along with the body.
+    if (part.role >= 7 && part.role <= 9) || part.role == 15 {
+        if obj.visible() != s.shown { obj.setVisible(s.shown) }
+        if !s.shown { return }
+    }
     let id = part.id
     let side = if id%2 == 0 { -1.0 } else { 1.0 }
     if part.role == 6 {
@@ -151,7 +157,10 @@ priv fn pose(mut app: App) -> [three.Vector4; 7] {
         bit = bit*2
     }
     let reach = (1.0-(sq(s.mx-s.px,s.mz-s.pz).sqrt()-1.0)/5.8).min(1.0).max(0.0)
-    let frozen = if s.off[0] || s.off[1] || s.off[2] || s.slip == 3 { s.freeze } else { 0.0 }
+    let frozen = if s.shown { s.freeze } else { 0.0 }
+    // Keep hidden coordinates out of lighting, ground shadows and fog.
+    let ghostX = if s.shown { s.mx } else { -1024.0 }
+    let ghostZ = if s.shown { s.mz } else { -1024.0 }
     let grasp = reach*(1.0-(frozen*2.8).min(1.0))
     let turn = wrapAngle(s.cam-s.yaw).min(1.0).max(-1.0)
     let terminal = breaker(s.circuit)
@@ -169,7 +178,7 @@ priv fn pose(mut app: App) -> [three.Vector4; 7] {
         three.Vector4.new(grasp,frozen,s.stalk,app.motion),
         three.Vector4.new(s.px,s.pz,s.yaw,s.pulse),
         three.Vector4.new(t,shade.to_f64(),s.dash,app.motion),
-        three.Vector4.new(s.mx,s.mz,frozen,app.motion)
+        three.Vector4.new(ghostX,ghostZ,frozen,s.grace*app.motion)
     ]
 }
 

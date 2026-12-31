@@ -1,7 +1,7 @@
 // CPU light bake: project every store obstacle onto a window-facing depth atlas.
 // Separate channels hold the soft penumbra on the floor and local contact occlusion.
 import sharp from 'sharp'
-import {data} from './layout.mjs'
+import {data,depth,extension} from './layout.mjs'
 const clamp=n=>Math.max(0,Math.min(1,n))
 const smooth=(a,b,n)=>{let f=clamp((n-a)/(b-a));return f*f*(3-2*f)}
 const wave=(x,n)=>Math.abs(x-Math.round(x/n)*n)
@@ -26,13 +26,13 @@ function sunlight(x,z){
  return (1-smooth(2.86,3.02,arch))*grid*clamp((windowDepth(r,y)-depth+.08)*3)
 }
 export async function bake(dir){
- const n=1024,m=1280
+ const n=1024,m=depth*1024/48
  let rgb=Buffer.alloc(n*m*3)
  for(let j=0;j<m;j++){
-   const z=(j+.5)/m*60-30, shY=(j+.5)/m*44-1
+   const z=(j+.5)/m*depth+data.floor.north, shY=(j+.5)/m*44-1
    for(let i=0;i<n;i++){
       const x=(i+.5)/n*48-24,ix=(j*n+i)*3
-      const shZ=(i+.5)/n*80-46
+      const shZ=(i+.5)/n*(80+extension)-46-extension
       rgb[ix]=Math.round(255*sunlight(x,z))
       rgb[ix+2]=Math.round(windowDepth(shZ,shY)/48*255)
       let ao=1

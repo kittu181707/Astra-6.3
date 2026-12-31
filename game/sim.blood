@@ -23,6 +23,7 @@ priv struct Shift {
     nav: Vec<Point>, cost: Vec<f64>, dest: Point, rethink: f64,
     mx: f64, mz: f64, myaw: f64, stalk: f64, freeze: f64, pulse: f64, charge: f64
     total: u64, chain: u64, maxChain: u64, combo: f64, boostCount: u64, mistakes: u64
+    warning: f64, shown: bool, grace: f64, ward: f64
     circuit: u64, outage: f64
     event: u64, signal: u64, detail: u64, age: f64, near: u64, closest: u64, bill: u64
 }
@@ -67,8 +68,9 @@ priv fn shift(code: u64, night: u64) -> Shift {
         speed: 0.0, lean: 0.0, drift: 0.0, sliding: false, dash: 0.0, impact: 0.0, roll: 0.0,
         cam: 0.29, lift: 0.0, arm: 4.25, shoulder: 0.273, pan: 0.0, glance: 0.0, look: 0.0,
         nav: nodes(), cost: paths(), dest: Point { x: 0.0, z: 0.0 }, rethink: 0.0,
-        mx: 5.55, mz: 16.12, myaw: -0.83, stalk: 0.0, freeze: 2.4, pulse: 0.0, charge: 1.0,
+        mx: 0.0, mz: 0.0, myaw: 0.0, stalk: 0.0, freeze: 2.4, pulse: 0.0, charge: 1.0,
         total: 0, chain: 0, maxChain: 0, combo: 0.0, boostCount: 0, mistakes: 0,
+        warning: 0.0, shown: false, grace: 0.0, ward: 0.0,
         circuit: 9, outage: 10.0,
         event: 0, signal: 0, detail: 0, age: 0.0, near: NONE, closest: 2, bill: 0
     }
@@ -79,7 +81,7 @@ priv fn zone(x: f64, z: f64) -> u64 {
     if x < -10.0 { row } else if x > 10.0 { row+2 } else { row+1 }
 }
 priv fn isDark(s: Shift, x: f64, z: f64) -> bool {
-    z < 20.35 && (s.phase == BONUS || s.off[zone(x,z)])
+    z < 20.35 && !inRefuge(x,z) && (s.phase == BONUS || s.off[zone(x,z)])
 }
 priv fn firstItem(slip: u64) -> u64 {
     if slip == 0 { 0 } else if slip == 1 { 2 } else if slip == 2 { 5 } else { 9 }
@@ -124,6 +126,8 @@ priv fn subtotal(s: Shift) -> u64 {
     s.total + (s.timer.max(0.0)*10.0).to_u64() + 250*s.night
 }
 priv fn ring(mut s: Shift) {
+    disperse(mut s)
+    s.ward = 0.0
     s.total = s.total + 300
     s.combo = 0.0
     s.chain = 0
@@ -217,7 +221,7 @@ priv fn collide(mut s: Shift) {
         let dist = sq(dx,dz).sqrt()
         if dist > 0.00001 && dist < radius { constrain(mut s,dx/dist,dz/dist,radius-dist) }
     }
-    let north = -27.95 - s.pz
+    let north = NORTH+2.05 - s.pz
     let south = s.pz - 26.3
     if north > 0.0 { constrain(mut s,0.0,1.0,north) }
     if south > 0.0 { constrain(mut s,0.0,-1.0,south) }
@@ -325,16 +329,85 @@ priv fn path(s: Shift) -> Point {
     }
     dest
 }
+// The shopping order stays deterministic. The apparition only takes a physical
+// position at the end of the warning, never on the frame that power goes out.
+priv fn disperse(mut s: Shift) {
+    s.warning = 0.0
+    s.shown = false
+    s.grace = 0.0
+    s.rethink = 0.0
+}
+priv fn windup(s: Shift) -> f64 {
+    if s.phase == BONUS { 3.05 } else { 3.65 - (s.night.to_f64()-1.0).min(6.0)*0.075 }
+}
+// Favor a clear view down the aisle. Never emerge inside stock, beyond the
+// exterior wall, in a lit refuge or directly on top of a fast-moving trolley.
+priv fn emerge(mut s: Shift) -> bool {
+    let hand = if (s.rng % 2) == 0 { -1.0 } else { 1.0 }
+    // Try three distances within the camera cone before looking outside it.
+    // Exact axial rays catch narrow passages between a pallet and a shutter.
+    let axis = if s.cam.cos().abs() >= s.cam.sin().abs() {
+        if s.cam.cos() >= 0.0 { 0.0 } else { 3.14159265 }
+    } else if s.cam.sin() >= 0.0 { 1.57079633 } else { -1.57079633 }
+    for pass: u64 in 0..6 {
+        let j = pass%3
+        let radius = if j == 0 { 5.9+s.speed.min(11.0)*0.51 } else if j == 1 { 5.45 } else { 3.65 }
+        let count: u64 = if pass < 3 { 6 } else { 16 }
+        for k: u64 in 0..count {
+            let side = if k%2 == 0 { hand } else { -hand }
+            let bearing = if pass < 3 {
+                if k == 5 { axis } else if k == 4 { s.cam }
+                else { s.cam + side*(0.17+(k/2).to_f64()*0.31) }
+            } else if k < 3 {
+                if k == 2 { axis+3.14159265 } else { axis+side*1.57079633 }
+            } else {
+                s.cam + side*(0.79+((k-3)/2).to_f64()*0.376)
+            }
+            let tx = s.px + bearing.sin()*radius
+            let tz = s.pz - bearing.cos()*radius
+            if tx.abs() > 18.79 || tz < NORTH+1.25 || !isDark(s,tx,tz) { continue }
+            if !clear(s,s.px,s.pz,tx,tz,0.47,0.0) { continue }
+            s.mx = tx
+            s.mz = tz
+            s.myaw = std.f64.atan2(s.px-tx,s.pz-tz)
+            s.shown = true
+            s.warning = 0.0
+            s.grace = 0.82
+            s.rethink = 0.0
+            return true
+        }
+    }
+    false
+}
 priv fn chase(mut s: Shift, dt: f64) {
     s.charge = (s.charge + dt*0.083).min(1.0)
-    if !s.off[0] && !s.off[1] && !s.off[2] { return }
     s.freeze = (s.freeze-dt).max(0.0)
-    if s.freeze > 0.0 { return }
+    s.ward = (s.ward-dt).max(0.0)
+    if !isDark(s,s.px,s.pz) || s.ward > 0.0 {
+        disperse(mut s)
+        return
+    }
+    if !s.shown {
+        if s.warning == 0.0 { s.rng = (s.rng*48271) % 2147483647 }
+        let lead = windup(s)
+        s.warning = (s.warning + dt).min(lead)
+        s.rethink = s.rethink - dt
+        if s.warning >= lead && s.rethink <= 0.0 {
+            if !emerge(mut s) { s.rethink = 0.14 }
+        }
+        return
+    }
     let distance = sq(s.px-s.mx,s.pz-s.mz).sqrt()
-    let dark = isDark(s,s.px,s.pz)
+    if distance > 20.5 {
+        disperse(mut s)
+        s.ward = 1.0
+        return
+    }
+    s.grace = (s.grace-dt).max(0.0)
+    if s.freeze > 0.0 { return }
     let penalty = (s.night.to_f64()-1.0).min(7.0)*0.24
-    let pace = if s.phase == BONUS { 5.28 } else if dark { 3.05 + s.slip.to_f64()*0.69 + penalty } else { 2.45 + penalty }
-    let limit = if dark { 0.0 } else { 4.45 }
+    let speed = if s.phase == BONUS { 5.28 } else { 3.05 + s.slip.to_f64()*0.69 + penalty }
+    let pace = speed*(1.0 - s.grace*0.86)
     s.rethink = s.rethink-dt
     if s.rethink <= 0.0 || sq(s.dest.x-s.mx,s.dest.z-s.mz) < 0.0025 {
         s.dest = path(s)
@@ -343,13 +416,18 @@ priv fn chase(mut s: Shift, dt: f64) {
     let dx = s.dest.x-s.mx
     let dz = s.dest.z-s.mz
     let frac = (dt*pace/sq(dx,dz).sqrt().max(0.0001)).min(1.0)
-    if distance > limit {
-        s.mx = s.mx + dx*frac
-        s.mz = s.mz + dz*frac
-        s.stalk = s.stalk+dt*pace
+    s.mx = s.mx + dx*frac
+    s.mz = s.mz + dz*frac
+    // Shelters stay safe from both sides. If the pursuit line crosses
+    // the edge of a lit department or an emergency pool, break contact.
+    if !isDark(s,s.mx,s.mz) {
+        disperse(mut s)
+        s.ward = 1.0
+        return
     }
+    s.stalk = s.stalk+dt*pace
     s.myaw = s.myaw + wrapAngle(std.f64.atan2(dx,dz)-s.myaw)*(dt*12.0).min(1.0)
-    if dark && distance < 1.13 {
+    if s.grace <= 0.0 && distance < 1.13 && clear(s,s.mx,s.mz,s.px,s.pz,0.08,0.0) {
         s.phase = LOST
         s.bill = 0
         ping(mut s,11,0)
@@ -375,7 +453,7 @@ priv fn chaseCam(mut s: Shift, dt: f64, pan: f64, lift: f64) {
     let height = (1.92+s.lift-0.17).min(1.55)
     let stop = span(s.walls,s.px,s.pz,dx,dz,0.23,height,reach)
     if dz > 0.001 { stop = stop.min((29.32-s.pz)/dz) }
-    if dz < -0.001 { stop = stop.min((-29.32-s.pz)/dz) }
+    if dz < -0.001 { stop = stop.min((NORTH+0.68-s.pz)/dz) }
     if dx > 0.001 { stop = stop.min((19.07-s.px)/dx) }
     if dx < -0.001 { stop = stop.min((-19.07-s.px)/dx) }
     let safe = stop.max(0.0)
@@ -393,9 +471,8 @@ priv fn advance(mut s: Shift, delta: f64, pedal: f64, turn: f64, brake: bool, ta
             s.outage = 0.0
             s.timer = (s.timer+6.0).min(36.0).max(22.0)
             s.charge = 1.0
-            s.mx = 14.0
-            s.mz = 13.2
-            s.rethink = 0.0
+            disperse(mut s)
+            s.ward = 0.0
             s.freeze = 3.0
             ping(mut s,14,0)
             goals(mut s)
@@ -425,6 +502,8 @@ priv fn advance(mut s: Shift, delta: f64, pedal: f64, turn: f64, brake: bool, ta
         s.pulse = 0.85
         s.charge = 0.0
         s.freeze = 4.0
+        s.ward = 4.0
+        disperse(mut s)
         ping(mut s,13,0)
     }
     s.elapsed = s.elapsed+dt
@@ -460,8 +539,8 @@ priv fn report(s: Shift, mut out: [f32]) {
     out[9]=s.charge.to_f32()
     out[10]=s.dash.to_f32()
     out[11]=s.drift.to_f32()
-    out[12]=s.mx.to_f32()
-    out[13]=s.mz.to_f32()
+    out[12]=if s.shown { s.mx.to_f32() } else { 0.0 }
+    out[13]=if s.shown { s.mz.to_f32() } else { 0.0 }
     out[14]=s.freeze.to_f32()
     out[15]=s.impact.to_f32()
     out[16]=s.near.to_f32()
@@ -482,5 +561,13 @@ priv fn report(s: Shift, mut out: [f32]) {
     out[31]=s.night.to_f32()
     for i: u64 in 0..listSize(s.slip) { out[32+i] = s.goals[firstItem(s.slip)+i].to_f32() }
     for i: u64 in 0..19 { out[36+i] = if s.bag[i] { 1.0 } else { 0.0 } }
+    // The warning, reveal and safe lamp are driven by simulation time.
+    // Preserve the earlier HUD prefix for external display tools.
+    if out.len() >= 68 {
+        out[64] = s.warning.to_f32()
+        out[65] = windup(s).to_f32()
+        out[66] = if s.shown { 1.0 } else { 0.0 }
+        out[67] = if inRefuge(s.px,s.pz) { 1.0 } else { 0.0 }
+    }
     for i: u64 in 0..9 { out[55+i] = if s.off[i] || s.slip == 3 { 1.0 } else { 0.0 } }
 }

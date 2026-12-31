@@ -3,13 +3,13 @@
 // One field for the entire building. Instanced objects, figures and the mirror
 // see the same lamps as the floor, with no per-object lights at runtime.
 import sharp from 'sharp'
-import {data} from './layout.mjs'
-const step=.1875, NX=256, NZ=320, DX=NX*4, DZ=NZ*4
+import {data,depth,extension,bays,refugeLamps} from './layout.mjs'
+const step=.1875, NX=256, NZ=depth/step, DX=NX*4, DZ=NZ*4
 const levels=[.0,1,2,3,4,6.5,9,11.5]
 const limit=v=>Math.min(1,Math.max(0,v))
 const rgb=hex=>[16,8,0].map(s=>(hex>>s&255)/255)
 export const tubes=[]
-export const active=(i,j)=>['110101100','010010110','101101011','011011001','110100110'][i+2][j]==='1'
+export const active=(i,j)=>['110101100','010010110','101101011','011011001','110100110'][i+2][j<0?j+5:j]==='1'
 function fittings(){
   // [x,y,z,linear RGB tint, power, soft radius, range, down fraction, spread X,Z]
   const lights=[]
@@ -19,8 +19,8 @@ function fittings(){
     add(x,y-.1,z,c,10.8,1.58,10,.76,across?w/2:.2,across?.2:w/2)
   }
   for(let sign of [-1,1]){
-    for(let z of [18.4,6.8,-9.25,-24.1]) add(11.06*sign,4.09,z,0xff1707,1.47,.62,4.8,0)
-    for(let i=0;i<8;i++) add(sign*22.9,7.4,i*7.5-26.25,0x448bdb,11,2.4,11,0,.55,1.7)
+    for(let z of [18.4,6.8,-9.25,-24.1,-43.5]) add(11.06*sign,4.09,z,0xff1707,1.47,.62,4.8,0)
+    for(let i=0;i<bays;i++) add(sign*22.9,7.4,i*7.5-26.25-extension,0x448bdb,11,2.4,11,0,.55,1.7)
     for(let i=0;i<18;i++){
       const z=(i-8.5)*3.04
       const bake=sign===-1&&z>6.35
@@ -35,8 +35,8 @@ function fittings(){
     add(3.71*sign,3.21,24.53,0x43ffaa,3.85,.8,6.4,.22)
     add(4.32*sign,3.84,25.73,0xffca76,2.83,1.15,5,.63)
     for(let x of [8.2,12.7,16.9])add(x*sign,3.23,24.6,0xff310f,1.67,.87,4.8,.3)
-    add(3.36*sign,3.69,-29.12,0xff2703,4.53,.9,6,0)
-    add(11.15*sign,7.1,-27.2,0xffa968,6.98,1.6,8,.53)
+    add(3.36*sign,3.69,-29.12-extension,0xff2703,4.53,.9,6,0)
+    add(11.15*sign,7.1,-27.2-extension,0xffa968,6.98,1.6,8,.53)
     // Low warm bounce on the two central, otherwise fully shaded stalls.
     add(6.09*sign,3.8,6.52,sign<0?0xff9b47:0x7eecf8,4.72,1.3,6.35,.57)
     add(6.2*sign,4.1,-10.67,0xffb251,4.49,1.2,6.3,.7)
@@ -45,8 +45,13 @@ function fittings(){
   add(0,5.73,14.82,0xffcb79,10.56,1.91,9.0,.87,1,.64)
   add(4.04,5.8,12.71,0xffc975,1.65,.92,4.18,.18)
   add(0,4.15,28.51,0x67d4fb,7.59,1.53,7.4,.08,2.12,.19)
-  add(0,3.02,-24.66,0xff9e31,5.7,1.06,6.5,.88)
-  for(const z of [-25,-15,-5,5,15,25])add(0,12.83,z,0x6194d2,22.3,3.66,13.56,.18,2,2)
+  add(0,3.02,-24.66-extension,0xff9e31,5.7,1.06,6.5,.88)
+  for(const [x,z] of refugeLamps)add(x,3.8,z,0x49ffd1,6.5,.72,5.6,.88)
+  for(const sign of [-1,1]){
+    for(const z of [-30.3,-37.9,-45.5])add(18.88*sign,3.98,z,0xff905a,3.85,1.2,6.9,.68,.15,1.47)
+    add(sign*6.7,4.73,-28.7,0x7198b7,5.75,1.26,7.09,.76)
+  }
+  for(const z of [-48,-38,-25,-15,-5,5,15,25])add(0,12.83,z,0x6194d2,22.3,3.66,13.56,.18,2,2)
   return lights
 }
 const solids=data.props.map(([x,z,w,d,h,t])=>{
@@ -79,9 +84,9 @@ export async function bakeProbes(dir){
       if(Math.abs(dy)>reach) continue
       const boxes=solids.filter(q=>q[4]>Math.min(y,ly)&&q[0]<lx+reach&&q[1]>lx-reach&&q[2]<lz+reach&&q[3]>lz-reach)
       const lo=Math.max(0,Math.floor((lx+24-reach)/step)),hi=Math.min(NX,Math.ceil((lx+24+reach)/step))
-      const start=Math.max(0,Math.floor((lz+30-reach)/step)),end=Math.min(NZ,Math.ceil((lz+30+reach)/step))
+      const start=Math.max(0,Math.floor((lz-data.floor.north-reach)/step)),end=Math.min(NZ,Math.ceil((lz-data.floor.north+reach)/step))
       for(let j=start;j<end;j++){
-        const z=(j+.5)*step-30,dz=lz-z
+        const z=(j+.5)*step+data.floor.north,dz=lz-z
         for(let i=lo;i<hi;i++){
           const x=(i+.5)*step-24,dx=lx-x,dd=dx*dx+dy*dy+dz*dz
           if(dd>=reach*reach) continue

@@ -2,7 +2,7 @@ import {open} from './app.js'
 import {PixelBudget} from './loading.js'
 import {glContext,createWorld} from './webgl-renderer.js'
 
-// Same app.wasm, controls, shift state and 64-value HUD as the WebGPU path.
+// Same app.wasm, controls, shift state and 68-value HUD as the WebGPU path.
 // No browser WebGPU calls are made here. Only the draw submission changes.
 export async function createWebGL(canvas,quality,progress,failure,loadGeometry){
   progress('Switching on WebGL 2…',10)
@@ -27,7 +27,7 @@ export async function createWebGL(canvas,quality,progress,failure,loadGeometry){
     removeEventListener('resize',resize)
     canvas.removeEventListener('webglcontextlost',lost)
     world?.close()
-    if(hudPtr)app.wasm.blood_free(hudPtr,256)
+    if(hudPtr)app.wasm.blood_free(hudPtr,272)
     if(posePtr)app.wasm.blood_free(posePtr,words*4)
     app?.dispose()
   }
@@ -51,7 +51,7 @@ export async function createWebGL(canvas,quality,progress,failure,loadGeometry){
     if(parts.error)throw parts.error
     signal.throwIfAborted()
     words=80+17*parts.length
-    hudPtr=wasm.blood_alloc(256,16)>>>0
+    hudPtr=wasm.blood_alloc(272,16)>>>0
     posePtr=wasm.blood_alloc(words*4,16)>>>0
     if(!hudPtr||!posePtr)throw Error('Could not allocate the market transforms.')
     for(const {role,id} of parts)wasm.view_part(handle,role,id)
@@ -61,7 +61,7 @@ export async function createWebGL(canvas,quality,progress,failure,loadGeometry){
     matchSize()
     clearTimeout(timeout)
     addEventListener('resize',resize)
-    const hud=new Float32Array(64)
+    const hud=new Float32Array(68)
     let pose
     return {
       backend:'WebGL 2',close,
@@ -77,12 +77,12 @@ export async function createWebGL(canvas,quality,progress,failure,loadGeometry){
         if(disposed)throw Error('Renderer closed')
         matchSize()
         const {drive,turn,brake,take,flash,pan,lift,command}=input
-        wasm.controls(handle,dt,drive,turn,Number(brake),Number(take),Number(flash),pan,lift,command,hudPtr,64)
+        wasm.controls(handle,dt,drive,turn,Number(brake),Number(take),Number(flash),pan,lift,command,hudPtr,68)
         wasm.view_pose(handle,posePtr,words)
         // Allocations in either export can replace the WebAssembly buffer.
         const buffer=app.memory.buffer
         if(pose?.buffer!==buffer)pose=new Float32Array(buffer,posePtr,words)
-        hud.set(new Float32Array(buffer,hudPtr,64))
+        hud.set(new Float32Array(buffer,hudPtr,68))
         world.draw(pose)
         if((hud[0]===1||hud[0]===5)&&budget.step(dt))changed=true
         return hud

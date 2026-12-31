@@ -3,10 +3,17 @@ fn lcHash(p: vec2f) -> f32 {
     q += dot(q,q.yzx + 33.33);
     return fract((q.x+q.y)*q.z);
 }
+// Only the independent green lamps remain safe after their bay goes dark.
+// Half intensity coincides with the painted ring and the simulation boundary.
+fn lcRefuge(p: vec3f) -> f32 {
+    let dz = min(abs(p.z),min(abs(p.z+16.6),abs(p.z+36.4)));
+    let r = length(vec2f(abs(p.x)-9.47,dz));
+    return (1.-smoothstep(1.77,2.39,r))*(1.-smoothstep(4.12,4.76,p.y));
+}
 fn lcPower(p: vec3f, time: vec4f) -> f32 {
-    if (p.z > 20.35) { return 1.; }
+    if (p.z >= 20.35) { return 1.; }
     let bit = select(select(3u,0u,p.z>6.35),6u,p.z< -9.3) + select(select(1u,0u,p.x< -10.),2u,p.x>10.);
-    return select(1.0,0.0,((u32(time.y) >> bit) & 1u) == 1u);
+    return select(1.0,lcRefuge(p)*.72,((u32(time.y) >> bit) & 1u) == 1u);
 }
 fn lcRepeat(t: f32, span: f32) -> f32 {
     return abs(fract(t/span+0.5)-0.5)*span;
@@ -50,8 +57,8 @@ fn lcPool(p: vec2f, center: vec2f, falloff: vec2f) -> f32 {
 // Red battery lamps and the beacon have a separate circuit.
 fn lcEmergency(p: vec3f) -> vec3f {
     let dz = min(min(abs(p.z-18.4),abs(p.z-6.8)),min(abs(p.z+9.25),abs(p.z+24.1)));
-    let d = vec3f(abs(p.x)-11.06,p.y-4.09,dz);
-    return vec3f(.38,.022,.007)*exp(-.125*dot(d,d));
+    let d = vec3f(abs(p.x)-11.06,p.y-4.09,min(dz,abs(p.z+43.5)));
+    return vec3f(.38,.022,.007)*exp(-.125*dot(d,d)) + vec3f(.046,.54,.317)*lcRefuge(p);
 }
 fn lcHaze(p: vec3f, eye: vec3f, source: vec3f, fx: vec4f) -> vec3f {
     let d = distance(p,eye);

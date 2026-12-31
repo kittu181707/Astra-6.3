@@ -75,6 +75,11 @@ try{
       await document.fonts.ready
       const fixed='.receipt #clock #points #pause #waypoint #plan #meter #pad #zap #grab #brake #tips #danger #prompt'
       fit(fixed+' #notice')
+      $('#danger').classList.add('rising')
+      text('#warning','Reach light · 3.6s')
+      text('#tips','Press F to flash · Green crosses mark safety')
+      fit(fixed+' #notice')
+      $('#danger').classList.remove('rising')
       $('#notice').classList.add('broadcast')
       text('#notice','For your safety, stay in the light.')
       fit(fixed+' #notice')
@@ -101,6 +106,9 @@ try{
       $('#choices').innerHTML='<button class="primary">Night 12</button><button class="secondary">Run again</button><div class="actions"><button class="bare">Challenge a friend</button><button class="bare">Menu</button></div>'
       await document.fonts.ready
       fit('.sheet')
+      fit('#stub #verdict #conclusion #bill #choices')
+      text('#verdict','Leave alone?')
+      text('#conclusion','Bank your points and leave Ellis behind. Or bring the golden pineapple back in 36s to free Ellis and double your payout. Only green lamps and checkout stay lit. Fail and lose it all.')
       fit('#stub #verdict #conclusion #bill #choices')
       return [...new Set(issues)]
     })

@@ -117,7 +117,7 @@ export async function createEngine(canvas,quality,progress,failure){
   const exec=executor(device,canvas,app.memory,app.push,fatal,undefined,requests)
   device.onuncapturederror=e=>exec.fault(e.error)
   device.lost.then(info=>{if(!disposed && info.reason!=='destroyed')fatal('The graphics device disconnected. Reload to reopen the market.')})
-  const uiPtr=wasm.blood_alloc(256,16)>>>0
+  const uiPtr=wasm.blood_alloc(272,16)>>>0
   if(!uiPtr){
     clearTimeout(timeout)
     controller.abort()
@@ -126,14 +126,14 @@ export async function createEngine(canvas,quality,progress,failure){
     device.destroy()
     throw Error('Cannot allocate the HUD')
   }
-  const hud=new Float32Array(64)
+  const hud=new Float32Array(68)
   const close=()=>{
     if(disposed)return
     disposed=true
     clearTimeout(timeout)
     controller.abort()
     removeEventListener('resize',onResize)
-    wasm.blood_free(uiPtr,256)
+    wasm.blood_free(uiPtr,272)
     app.dispose()
     exec.dispose()
     device.destroy()
@@ -186,8 +186,8 @@ export async function createEngine(canvas,quality,progress,failure){
     async frame(now,delta,input){
       if(disposed)throw Error('Renderer closed')
       const {drive,turn,brake,take,flash,pan,lift,command}=input
-      wasm.controls(handle,delta,drive,turn,Number(brake),Number(take),Number(flash),pan,lift,command,uiPtr,64)
-      hud.set(new Float32Array(app.memory.buffer,uiPtr,64))
+      wasm.controls(handle,delta,drive,turn,Number(brake),Number(take),Number(flash),pan,lift,command,uiPtr,68)
+      hud.set(new Float32Array(app.memory.buffer,uiPtr,68))
       await draw(now)
       // Adjust the number of shaded pixels slowly, only during live play.
       if((hud[0]===1||hud[0]===5)&&budget.step(delta))changed=true

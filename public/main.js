@@ -16,6 +16,7 @@ const db={
  calm:saved.calm??matchMedia('(prefers-reduced-motion:reduce)').matches,
  sound:saved.sound!==false,
  volume:Number.isFinite(saved.volume)?saved.volume:80,
+ ambience:Number.isFinite(saved.ambience)?saved.ambience:80,
  clerkVolume:Number.isFinite(saved.clerkVolume)?saved.clerkVolume:88,
  nightAudio:saved.nightAudio===true,
  announcements:saved.announcements!==false,
@@ -56,7 +57,7 @@ function menuText(){
  $('play-label').textContent=night>1?'Night '+night:'Start shift'
  $('best').textContent=db.best?'Best '+points(db.best):'Personal best'
  const past=db.records[orderKey()]
- if(past||target)$('hook').innerHTML=(target?'Beat '+points(target)+' on this shift.':past.freed?'You got both of you out.':'You left '+clerk()+' behind.')+'<br><b>'+(target||past?.freed?'Every item kills the lights.':'Bring the golden pineapple back.')+'</b>'
+ if(past||target)$('hook').innerHTML=(target?'Beat '+points(target)+' on this shift.':past.freed?'You got both of you out.':'You left '+clerk()+' behind.')+'<br><b>'+(target||past?.freed?'Take the goods. Lose the light.':'Bring the golden pineapple back.')+'</b>'
  else $('hook').innerHTML='Three lists to unlock the doors.<br><b>Lose, and you’re the next Clerk.</b>'
  for(let b of document.querySelectorAll('.sound')){
    b.setAttribute('aria-label',db.sound?'Mute sound':'Turn on sound')
@@ -110,13 +111,13 @@ document.querySelectorAll('.fullscreen').forEach(b=>b.addEventListener('click',f
 function openGuide(){
  const tip=inputKind()
  const controls=tip==='touch'?[
-    ['Drive and steer','Left stick'],['Look','Swipe'],['Grab','Hand'],['Drift then boost','Hold skid · Release'],['Stun clerk','Bolt']
+    ['Drive and steer','Left stick'],['Look','Swipe'],['Grab','Hand'],['Drift then boost','Hold skid · Release'],['Repel the Clerk','Bolt']
  ]:tip==='pad'?[
     ['Drive / reverse','RT / LT'],['Steer · Look','Left / right stick'],['Grab','A'],['Drift then boost','Hold B · Release'],['Flash · Pause','X / Start'],['Quick restart','Y']
  ]:[
-    ['Drive / reverse','W / S'],['Steer','A / D'],['Look','Mouse'],['Grab','E / Click'],['Drift then boost','Hold Shift · Release'],['Stun the clerk','F'],['Quick restart','R'],['Pause / mute','P / M']
+    ['Drive / reverse','W / S'],['Steer','A / D'],['Look','Mouse'],['Grab','E / Click'],['Drift then boost','Hold Shift · Release'],['Repel the Clerk','F'],['Quick restart','R'],['Pause / mute','P / M']
  ]
- openPanel('Night rules','<div class="chit"><b>Found in Mara’s trolley</b><br>Every item you take kills the lights in its department. The Clerk can only catch you in the dark. Read the red notes on your receipts.</div>'+
+ openPanel('Night rules','<div class="chit"><b>Found in Mara’s trolley</b><br>Taking an item cuts power to its department. When the heartbeat speeds up, reach light before the Clerk appears. The green crosses on your map mark emergency lamps.</div>'+
  '<p>Collect the items marked in <b>gold</b>. Cross the green checkout line after each list. Clear all three to cash out or bet everything on one last trip.</p>'+
  '<dl>'+controls.map(([a,b])=>'<dt>'+a+'</dt><dd><kbd>'+b+'</kbd></dd>').join('')+'</dl>'+
  '<p class="soft">Grab within 3 metres. Chain pickups within 10 seconds for a multiplier. Fast grabs earn 75 extra points. A drift boost also recharges your flash.</p>'+
@@ -129,17 +130,18 @@ function options(){
  '<p class="soft">Performance turns off bloom, reflections and edge smoothing. High adds contact shadows and the finest edges. Resolution adjusts as you race.</p>'+
  '<label>Sound <input type="checkbox" id="audioSetting"></label>'+
  '<label>Master <input type="range" min="0" max="100" id="volume"><output for="volume" id="volValue"></output></label>'+
+ '<label>Store ambience <input type="range" min="0" max="100" id="ambience"><output for="ambience" id="ambienceValue"></output></label>'+
  '<label>Clerk sounds <input type="range" min="0" max="100" id="clerkVolume"><output for="clerkVolume" id="clerkValue"></output></label>'+
  '<label>Store announcements <input type="checkbox" id="announcements"></label>'+
  '<label>Soften sudden effects <input type="checkbox" id="nightAudio"></label>'+
- '<p class="soft">Headphones help you hear the Clerk around corners.</p>'+
+ '<p class="soft">With headphones, follow the steady hum to a green lamp. A rising heartbeat means danger.</p>'+
  '<label>Reduced motion <input type="checkbox" id="calm"></label>'+
  '<p class="minor">Desktop graphics · WebGPU or WebGL 2</p>'+cta('saveOptions','primary','Done','check'))
  $('quality').value=db.quality
  $('audioSetting').checked=db.sound
  $('nightAudio').checked=db.nightAudio
  $('announcements').checked=db.announcements
- for(const [key,readout] of [['volume','volValue'],['clerkVolume','clerkValue']]){
+ for(const [key,readout] of [['volume','volValue'],['ambience','ambienceValue'],['clerkVolume','clerkValue']]){
    const control=$(key)
    control.value=db[key]
    const label=()=>{$(readout).textContent=control.value+'%'}
@@ -151,6 +153,7 @@ function options(){
     db.quality=Number($('quality').value)
     db.calm=$('calm').checked
     db.volume=+$('volume').value
+    db.ambience=+$('ambience').value
     db.clerkVolume=+$('clerkVolume').value
     db.nightAudio=$('nightAudio').checked
     db.announcements=$('announcements').checked
@@ -243,7 +246,7 @@ function pause(){
     cta('resume','primary','Resume','play')+
     '<div class="actions">'+cta('restart','secondary','Restart','retry')+cta('leave','secondary','End shift')+'</div>'+
     '<div class="actions">'+cta('mute','bare',db.sound?'Mute':'Unmute',db.sound?'sound':'mute')+cta('full','bare','Fullscreen','fullscreen')+'</div>'+
-    '<p class="soft">Grab the gold items and return to the green line. Flash the Clerk to stop the chase. Drift around corners to recharge.</p>',true)
+    '<p class="soft">Grab gold items and return to the green line. When the heartbeat rises, find a green lamp or use your flash. Drift to recharge.</p>',true)
  action('resume',resume)
  action('restart',()=>start())
  action('leave',returnHome)
@@ -288,7 +291,7 @@ function finish(h){
  $('stub').textContent=gamble?'Last offer':won?(doubled?'Two timecards':'One timecard'):'New hire · Mara'
  $('verdict').textContent=gamble?'Leave alone?':won?(doubled?'Both free':'Clocked out'):h[22]===11?'Caught in the dark':'Store closed'
  const challenge=target?(score>target?'Challenge won by '+points(score-target)+'.':score===target?'A tie. One more point beats it.':points(target-score+1)+' to beat the challenge.'):record?'New best for this order.':''
- $('conclusion').textContent=gamble?'Bank your points and leave '+name+' behind. Or bring the golden pineapple back in '+seconds+'s of darkness to free '+name+' and double your payout. Fail and lose it all.':
+ $('conclusion').textContent=gamble?'Bank your points and leave '+name+' behind. Or bring the golden pineapple back in '+seconds+'s to free '+name+' and double your payout. Only green lamps and checkout stay lit. Fail and lose it all.':
    won?(doubled?'Two timecards punch out. For the first time since 1978, '+name+' steps into the rain. ':'The doors open. Behind you, '+name+' starts another shift. The golden pineapple could set you both free. ')+challenge:
    doubled?'The till takes your payout. Two aprons hang by the door now. One has your name on it.':h[22]===11?'The Clerk hands you a badge. It already says MARA. Next run, save a flash for the dark aisles.':'The door bolts shut. Your first shift as Clerk starts now. Get every list back to the green line before time runs out.'
  $('bill').innerHTML='<div class="total"><span>'+(gamble?'Payout':won?'Banked':'Lost')+'</span><b>'+points(gamble||won?score:doubled?wager:h[18])+'</b></div>'+

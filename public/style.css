@@ -174,6 +174,10 @@ dialog[open]{animation:paper-in .18s ease-out}
 #alerts #danger,#alerts #prompt{position:static;max-width:100%}
 #edge.hunt{background:radial-gradient(ellipse 53% 54% at var(--ex) var(--ey),#eb301558,transparent)}
 #prompt .extra{color:#ffba8e;font-weight:600}
+#danger.rising{isolation:isolate;background:#2e1513ef;color:#ffe5bb;overflow:hidden;font-variant-numeric:tabular-nums}
+#alerts #danger.rising{position:relative}
+#danger.rising .icon{display:none}
+#danger.rising::after{position:absolute;inset:auto 0 0;content:"";height:3px;background:#ff9e65;transform-origin:left;transform:scaleX(var(--remaining))}
 #danger .icon{display:inline-block;vertical-align:middle;width:1.14em;height:1.14em;stroke-width:3.3;margin-right:.42em}
 #plan.blackout #sector{color:#ff9d83}
 #plan.blackout{border-color:#eb6b5275}

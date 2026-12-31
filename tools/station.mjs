@@ -1,5 +1,5 @@
 import {tubes,active} from './irradiance.mjs'
-import {data,boards,slant,terminal} from './layout.mjs'
+import {data,boards,slant,terminal,bays,depth,extension} from './layout.mjs'
 import {pi,tau,sides,range,rnd,rand,pick,zero,add,mul,sub,unit,cross,pose,point,compose,current,group,at,rod,cyl,quad,ground,face,box,oval,pipe,ring,vert,tri,tint,dim,uvRegion} from './geometry.mjs'
 
 export const steel=tint('#bdc8d0',2), brass=tint('#d49645',3), iron=tint('#293e40',1), trim=tint('#c7b58e',1), black=tint('#171d1c',1), enamel=tint('#a52e22',1)
@@ -75,16 +75,16 @@ function vault(x,base,width,h,count){
  const roofglass=tint('#738c98',20,'plaster')
  for(let i=0;i<count;i++){
    const a=i*pi/count,b=(i+1)*pi/count
-   for(let j=0;j<8;j++){
-     const z=j*7.5-30
+   for(let j=0;j<bays;j++){
+     const z=j*7.5+data.floor.north
      const mat=rnd()<.64?roofglass:dim(stone,.53)
      quad(p(a,z),p(a,z+7.5),p(b,z+7.5),p(b,z),mat)
    }
-   rod(p(a,-30,.04),p(a,30,.04),i%4?.052:.112,iron,6,false)
-   if(i%3===0)rod(p(a,-30,.15),p(a,30,.15),.034,brass,5,false)
+   rod(p(a,data.floor.north,.04),p(a,30,.04),i%4?.052:.112,iron,6,false)
+   if(i%3===0)rod(p(a,data.floor.north,.15),p(a,30,.15),.034,brass,5,false)
  }
- for(const z of [-29.75,-24.1,-16.7,-9.25,-1.22,6.8,12.6,18.4,24.2,29.8]){
-   const primary= [-24.1,-9.25,6.8,18.4].includes(z)
+ for(const z of [-52.25,-43.5,-36.4,-29.75,-24.1,-16.7,-9.25,-1.22,6.8,12.6,18.4,24.2,29.8]){
+   const primary= [-43.5,-24.1,-9.25,6.8,18.4].includes(z)
    for(let i=0;i<count;i++){
      const a=i*pi/count,b=(i+1)*pi/count
      rod(p(a,z,.11),p(b,z,.11),primary?.15:.061,iron,6,false)
@@ -97,8 +97,8 @@ function vault(x,base,width,h,count){
  }
 }
 function mezzanine(){
- for(let j=0;j<8;j++){
-   const x=j*7.5-26.25
+ for(let j=0;j<bays;j++){
+   const x=j*7.5+3.75-depth/2
    box([x,6.59,1.65],[7.49,.38,3.44],iron)
    for(const [y,h,m] of [[6.29,.25,stone],[6.47,.10,brass],[6.74,.13,green],[7.22,.055,green],[7.95,.066,brass]])
      box([x,y,3.41],[7.51,h,.12],m)
@@ -148,8 +148,8 @@ export function vine(p,l,rows=5){
 }
 function pendants(){
  for(let i=-2;i<=2;i++){
-   for(let j=0;j<9;j++){
-     const x=i*8.9+((j%2)*.82-.41),z=j*6.82-26.6
+   for(let j=-3;j<9;j++){
+     const x=i*8.9+(Math.abs(j%2)*.82-.41),z=j*6.82-26.6
      const y=5.08+rand(.0,.69)+(i===0?.9:0)
      if(i===0&&z>8&&z<16)continue
      const w=rand(2.27,3.36)
@@ -230,17 +230,17 @@ function flags(a,b,n,sag){
 }
 export function buildStation(){
  group('Terrazzo',1)
- ground([0,0,0],48,60,'#ffffff')
+ ground([0,0,-extension/2],48,depth,'#ffffff')
  group('Vault')
  vault(0,11.64,24,7.46,32)
  for(const d of sides)vault(d*18,11.94,12,3.52,16)
  group('West and east arcades')
  for(const dir of sides){
-   at([dir*23.91,0,0],-dir*pi/2,()=>{
-     for(let j=0;j<8;j++)at([j*7.5-26.25,0,0],0,()=>windowGrid())
+   at([dir*23.91,0,-extension/2],-dir*pi/2,()=>{
+     for(let j=0;j<bays;j++)at([j*7.5+3.75-depth/2,0,0],0,()=>windowGrid())
      mezzanine()
    })
-   at([0,0,dir*29.97],dir<0?0:pi,()=>buildingEnd())
+   at([0,0,dir*29.97-(dir<0?extension:0)],dir<0?0:pi,()=>buildingEnd())
  }
  group('Riveted piers',0,0,data.props.filter(b=>b[5]==='pier').map(([x,z])=>pose([x,0,z])))
  pier()
@@ -267,8 +267,8 @@ export function buildStation(){
  flags([-12,6.82,-24.1],[12,6.29,-24.1],29,1.12)
  for(const board of boards)suspend(...board)
  suspend(9,0,4.776,26.98,5.78,0,12.1)
- for(let d of sides)sign(11,d*10.36,5.51,-29.27,10.24,2.18,iron,false)
- sign(12,0,4.39,-29.01,8.44,1.85,iron,false)
+ for(let d of sides)sign(11,d*10.36,5.51,-29.27-extension,10.24,2.18,iron,false)
+ sign(12,0,4.39,-29.01-extension,8.44,1.85,iron,false)
  for(let j=0;j<2;j++){
    group('Clock hand '+j,14,j)
    box([0,j?.268:.379,.029+j*.014],[j?.077:.055,j?.72:.99,.031],'#20190e')

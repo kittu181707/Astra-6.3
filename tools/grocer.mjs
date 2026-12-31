@@ -1,5 +1,5 @@
 import {dressStore} from './dressing.mjs'
-import {data} from './layout.mjs'
+import {data,extension,refugeLamps} from './layout.mjs'
 import {pi,tau,sides,range,rnd,rand,pick,zero,add,mul,sub,unit,cross,pose,point,compose,current,group,at,rod,cyl,quad,ground,face,box,oval,pipe,ring,vert,tri,tint,dim,uvRegion} from './geometry.mjs'
 import {iron,brass,trim,black,steel,enamel,halo,sign,suspend,vine,leaves,lit} from './station.mjs'
 
@@ -421,8 +421,8 @@ function checkout(){
 function mess(){
  group('Paper, grates and skirting')
  // Coupons, torn paper and occasional scanner tape. Bias litter toward the shelves.
- for(let j=0;j<192;j++){
-   const x=rand(-19,19),z=rand(-27,25)
+ for(let j=0;j<253;j++){
+   const x=rand(-19,19),z=rand(-27-extension,25)
    if(Math.abs(x)<3&&rnd()<.7)continue
    const rot=rand(0,tau),p=[x,.005+rnd()*.003,z]
    at(p,rot,()=>{
@@ -432,7 +432,7 @@ function mess(){
      if(j%4===2)quad([-a/2,0,-b/2],[a/2,0,-b/2],[a/2,.038,-b*.77],[-a/2,.024,-b*.828],m)
    })
  }
- for(let z of [8,-8.3,-23.8])for(let x of [-9.4,9.4]){
+ for(let z of [8,-8.3,-23.8,-32.6,-46.1])for(let x of [-9.4,9.4]){
    ground([x,.003,z],.65,.52,black)
    for(let j=0;j<11;j++)box([x-.30+.06*j,.006,z],[.024,.012,.53],cinder)
    box([x,.009,z],[.66,.014,.036],steel)
@@ -452,6 +452,9 @@ function mess(){
 }
 function prize(){
  group('Night counter')
+ at([0,0,-extension],0,backCounter)
+}
+function backCounter(){
  cyl([0,.49,-24.6],1.26,.97,teal,20)
  for(const y of [.16,.68,.99])cyl([0,y,-24.6],1.282,.083,brass,20)
  cyl([0,1.075,-24.6],1.213,.079,wood,20)
@@ -467,6 +470,123 @@ function prize(){
    halo([d*3.36,3.74,-28.94],[2.9,2.94],'#be2020',2)
  }
 }
+// Three additional vault bays form the receiving hall. Bulk freight uses
+// instanced steelwork, full-size cases and a few deliberately empty shelves.
+function receiving(){
+ const racks=data.props.filter(b=>b[5]==='pallet')
+ const orange=tint('#bc4823',1),blue=tint('#245266',1)
+ const packing=tint('#cfbd92',1,'tile',.73)
+ const tape=tint('#a98750',1),wrap=tint('#9ba6ac',2)
+ const sodium=tint('#ffa664',8)
+ group('Receiving • pallet racking',0,0,racks.map(([x,z])=>pose([x,0,z])))
+ for(let d of sides){
+   for(let j=-2;j<=2;j++){
+     const x=d*1.196,z=j*3.09
+     box([x,1.66,z],[.115,3.32,.135],blue)
+     box([x,.38,z],[.148,.76,.158],orange)
+     box([x,.083,z],[.216,.16,.208],black)
+     for(const y of [.93,1.44,1.96,2.4,2.91])
+       box([x+d*.06,y,z],[.014,.064,.044],black)
+     if(j<2)rod([x,.29,z],[x,3.127,z+3.09],.034,steel,5,false)
+   }
+   for(let k=0;k<3;k++){
+     const y=.23+k*1.035
+     box([d*1.19,y,0],[.111,.145,12.61],orange)
+     for(let j=-1.5;j<2;j++)face([d*1.21,y,j*3.09],.23,.093,price)
+   }
+   for(let y of [.23,1.265,2.3,3.245])box([0,y,d*6.216],[2.48,.13,.12],blue)
+ }
+ for(let y of [.23,1.265,2.3]){
+   box([0,y-.015,0],[2.29,.115,12.42],iron)
+   for(let j=-2;j<=2;j++)box([0,y+.076,j*2.88],[2.3,.096,.136],wood)
+ }
+ const loads=[]
+ group('Receiving • shelf numbers and straps')
+ for(const [x,z,w,d] of racks){
+   const id=x< -10?6:x>10?8:7
+   for(const side of sides){
+     at([x,0,z+d*side],side<0?pi:0,()=>{
+       sign(id,0,3.11,0,2.05,.42,blue,false)
+       for(let j=-2;j<=2;j++)at([j*.396,.31,.012],0,()=>box(zero,[.178,.408,.042],j%2?black:trim),0,.38)
+     })
+     for(let j=0;j<4;j++)for(let level=0;level<3;level++){
+       const y=.396+1.035*level,cz=z+3.09*(j-1.5)
+       if(rnd()<.17){
+         for(let n=0;n<5;n++){
+           if(rnd()<.29)continue
+           place(pick(supplies[id]),[x+side*.864,y+.16,cz+(n-2)*.45],.29,.37,.318,side*pi/2)
+         }
+         continue
+       }
+       const cx=x+side*.584
+       loads.push(pose([cx,y,cz],side>0?pi:0,0,0,[1,rand(.69,.99),1]))
+     }
+   }
+ }
+ group('Receiving • strapped cases',0,0,loads)
+ for(let i=-1;i<=1;i++){
+   box([0,.029,i*.998],[1.07,.066,.14],plank2)
+   for(let j of sides){
+     const z=i*.914, y=.282+(j+1)*.204
+     box([0,y,z],[1.052,.393,.893],pick([packing,kraft,plank]))
+     box([0,y+.198,z],[1.05,.009,.069],tape)
+     at([-.529,y,z],-pi/2,()=>face(zero,.425,.166,price))
+   }
+ }
+ for(let j of sides){
+   box([j*.54,.44,0],[.025,.046,2.75],wrap)
+   box([0,.44,j*1.377],[1.087,.046,.018],wrap)
+ }
+ // Cold dock shutters close the wall-side collision strip.
+ const doors=[]
+ for(let d of sides)for(let k=0;k<6;k++)doors.push(pose([19.43*d,0,-29.39-k*4.18],-d*pi/2))
+ group('Receiving • loading doors',0,0,doors)
+ box([0,1.99,-.125],[4.184,3.98,.25],dim(blue,.65))
+ for(let i=0;i<18;i++)box([0,.17+i*.2,.017],[3.822,.043,.052],dim(steel,.44))
+ for(const d of sides){
+   box([1.95*d,1.83,.064],[.135,3.68,.14],iron)
+   box([1.76*d,.41,.088],[.189,.82,.12],orange)
+   for(let k=0;k<3;k++)box([1.76*d,.20+k*.23,.16],[.19,.085,.036],black)
+   box([.821*d,2.45,.106],[.96,.55,.088],black)
+   box([.821*d,2.45,.152],[.845,.428,.037],tint('#a0bdce',6))
+ }
+ box([0,3.81,.114],[2.14,.17,.417],iron)
+ box([0,3.728,.178],[1.93,.061,.361],sodium)
+ box([0,.432,.046],[.629,.158,.12],black)
+ rod([-.244,.46,.147],[.244,.46,.147],.046,steel,6)
+ group('Receiving • dock chains and hazard lines')
+ for(let d of sides){
+   for(let j=0;j<6;j++){
+     const z=-29.39-j*4.18
+     if(j%2===0)halo([d*19.09,3.68,z],[2.61,.9],'#a24420')
+     at([d*19.18,0,z],-d*pi/2,()=>{
+       face([1.29,1.53,.011],.564,.57,tint('#eee6bf',37,j%2?'notice':'badge'))
+       pipe([[-1.53,3.61,0],[-1.48,1.14,.138],[-1.34,1.13,.139],[-1.36,3.61,0]],.022,steel)
+     })
+   }
+   for(let j=0;j<23;j++)ground([d*18.52,.012,-27.73-j*1.03],.084,.713,tint('#d49746',4))
+   suspend(d<0?6:8,d*15.81,4.72,-29.32,4.52,0,12.5)
+   for(let j=0;j<18;j++)at([d*(j*.856+3.39),.013,-27.08],.32*d,()=>ground(zero,.27,.627,j%2?black:trim))
+ }
+ suspend(7,0,5.27,-29.32,5.14,0,15.2)
+}
+function emergencyLights(){
+ const beacon=tint('#61ffd3',19),rim=tint('#59f9c9',11)
+ group('Independent emergency lights',0,0,refugeLamps.map(([x,z])=>pose([x,0,z])))
+ const r=data.refuges.radius
+ for(let i=0;i<12;i++)ring([0,.018,0],r-.039,.034,rim,5,'y',[(i+.054)*tau/12,(i+.946)*tau/12])
+ for(let i=0;i<4;i++)at(zero,i*pi/2,()=>ground([0,.019,r-.214],.121,.27,beacon))
+ cyl([0,4.38,0],.421,.29,teal,20,true,.168)
+ cyl([0,4.174,0],.371,.139,beacon,20)
+ cyl([0,4.095,0],.414,.047,brass,20)
+ rod([0,4.47,0],[0,15.4,0],.021,iron,6,false)
+ for(let d of sides){
+   box([0,3.65,d*.122],[.812,.816,.178],teal,.039)
+   box([0,3.65,d*.224],[.128,.531,.037],beacon)
+   box([0,3.65,d*.224],[.531,.128,.037],beacon)
+ }
+ for(const [x,z] of refugeLamps)halo([x,4.12,z],[2.78,2.18],'#2bcd9a',2)
+}
 function fixtures(){
  group('Overhead glaze and drift motes',2)
  for(const [pos,[w,h],color,type]of lit){
@@ -477,7 +597,7 @@ function fixtures(){
    })
  }
  for(let i=0;i<1660;i++){
-   const p=[rand(-19,19),rand(.25,7),rand(-27,25)],sz=rand(.008,.055)
+   const p=[rand(-19,19),rand(.25,7),rand(-27-extension,25)],sz=rand(.008,.055)
    at(p,rand(0,pi),()=>face(zero,sz,sz,tint('#ffe2bd',1,[0,0,1,1],rand(.25,1.4))))
  }
  for(let k=0;k<151;k++){
@@ -528,9 +648,10 @@ function models(){
  }
 }
 export function buildMerch(){
- for(let i=0;i<8;i++){
+ for(const [i,b] of data.props.entries()){
+   if(b[5]!=='shelf')continue
    group('Racking '+i)
-   shelf(...data.props[i])
+   shelf(...b)
  }
  for(const d of sides){
    for(let k=0;k<3;k++){
@@ -547,6 +668,8 @@ export function buildMerch(){
  prize()
  mess()
  dressStore()
+ receiving()
+ emergencyLights()
  models()
  fixtures()
 }
