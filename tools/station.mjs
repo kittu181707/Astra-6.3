@@ -1,5 +1,5 @@
 import {tubes,active} from './irradiance.mjs'
-import {data} from './layout.mjs'
+import {data,boards,slant,terminal} from './layout.mjs'
 import {pi,tau,sides,range,rnd,rand,pick,zero,add,mul,sub,unit,cross,pose,point,compose,current,group,at,rod,cyl,quad,ground,face,box,oval,pipe,ring,vert,tri,tint,dim,uvRegion} from './geometry.mjs'
 
 export const steel=tint('#bdc8d0',2), brass=tint('#d49645',3), iron=tint('#293e40',1), trim=tint('#c7b58e',1), black=tint('#171d1c',1), enamel=tint('#a52e22',1)
@@ -22,7 +22,7 @@ export function suspend(i,x,y,z,w,yaw=0,roof=10){
  at([x,y,z],yaw,()=>{
    const h=w*.21875
    sign(i,0,0,0,w,h,black)
-   const skew=i===2?-.122:i===6?.076:i===3?.071:0
+   const skew=slant(i)
    for(const side of sides){
      const px=side*w*.38
      rod([px,h*.5,0],[px+(roof-y)*Math.tan(skew),roof-y,0],.014,iron,6,false)
@@ -30,8 +30,19 @@ export function suspend(i,x,y,z,w,yaw=0,roof=10){
    }
    box([0,h*.5+.128,.17],[w*.88,.074,.28],iron)
    box([0,h*.5+.082,.2],[w*.83,.029,.16],i===2||i===5?blue:white)
+   if(i<9){
+     at(terminal(i,w),0,()=>{
+       box([0,0,-.057],[.269,.194,.142],iron,.017)
+       box([0,0,.015],[.217,.123,.02],brass,.009)
+       for(const j of sides){
+         box([.071*j,.0,.032],[.037,.087,.035],black,.004)
+         cyl([.071*j,.0,.05],.018,.078,trim,7,false)
+       }
+       face([0,0,.032],.069,.061,tint('#ffcc70',8))
+     })
+   }
    halo([0,h*.58,.24],[w*1.05,.75],i===2?'#346189':'#78512b')
- },0,i===2?-.122:i===6?.076:i===3?.071:0)
+ },0,slant(i))
 }
 function windowGrid(w=7.5){
  const r=2.99,bottom=3.75,y=8.7
@@ -254,13 +265,7 @@ export function buildStation(){
  flags([4.89,7.34,12.2],[12,7.62,18.4],15,.99)
  flags([-12,6.32,-9.25],[12,5.66,-7.76],28,1.49)
  flags([-12,6.82,-24.1],[12,6.29,-24.1],29,1.12)
- suspend(0,-10.45,4.04,10.15,5.43,.23,11.52)
- suspend(2,13.46,4.44,10.98,5.25,-.43,11.52)
- suspend(1,0,3.04,12.86,4.23,0,4.89)
- for(let i=3;i<9;i++){
-   const zone=data.zones[i],x=zone.x
-   suspend(i,x,i%3===1?4.46:3.89,i<6?4.0:-12.21,i%3===1?5.9:4.73,-x*.015,13.3)
- }
+ for(const board of boards)suspend(...board)
  suspend(9,0,4.776,26.98,5.78,0,12.1)
  for(let d of sides)sign(11,d*10.36,5.51,-29.27,10.24,2.18,iron,false)
  sign(12,0,4.39,-29.01,8.44,1.85,iron,false)

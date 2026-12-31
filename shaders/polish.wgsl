@@ -1,4 +1,4 @@
-fn lcPolish(p: vec3f, eye: vec3f, tile: vec4f, micro: vec4f, mask: vec4f, lightData: vec4f, axisData: vec4f, fx: vec4f, mirror: vec3f, lamp: vec4f, clerk: vec4f, tick: vec4f) -> vec3f {
+fn lcPolish(p: vec3f, eye: vec3f, tile: vec4f, micro: vec4f, mask: vec4f, lightData: vec4f, axisData: vec4f, fx: vec4f, beacon: vec4f, mirror: vec3f, lamp: vec4f, clerk: vec4f, tick: vec4f) -> vec3f {
     let v = normalize(eye-p);
     let n = normalize(vec3f((micro.r-0.5)*0.11,1.0,(micro.g-0.5)*0.11));
     let wet = smoothstep(0.37,0.67,micro.b);
@@ -44,6 +44,21 @@ fn lcPolish(p: vec3f, eye: vec3f, tile: vec4f, micro: vec4f, mask: vec4f, lightD
     let surface = base*(local+sun+vec3f(.002,.006,.009)+spot*1.22+vec3f(.043,.136,.18)*bleed*(.5+.5*frost));
     let steel = max(dot(reflect(-v,n),vec3f(-0.888,0.409,-0.213)),0.);
     let beam = pow(steel,96.)*sun*1.8;
-    let ground = (mix(surface,reflection,silver)+spot*(.017+.074*wet)+beam+gloss)*mask.g*wheelShade*shade;
+    var ground = (mix(surface,reflection,silver)+spot*(.017+.074*wet)+beam+gloss)*mask.g*wheelShade*shade;
+    // Recessed wayfinding strips illuminate only when the order is complete.
+    if(beacon.x>.5 && p.z>16.6 && p.z<26.3 && abs(p.x)<3.6) {
+        let t = tick.x*tick.w;
+        let x = abs(p.x);
+        let inner = p.z+.67*x;
+        let range = smoothstep(16.6,18.9,p.z)*(1.-smoothstep(23.4,25.1,p.z));
+        let groove = lcRepeat(inner-.36,1.24);
+        let chevron = (1.-smoothstep(.05,.089,groove))*(1.-smoothstep(.91,.974,x));
+        let wash = exp(-1.56*x*x-8.*groove*groove);
+        let rails = exp(-5.1*(x-2.89)*(x-2.89));
+        let packet = pow(.5+.5*cos(inner*2.537-5.413*t),2.);
+        let rush = mix(.66,.47+.53*packet,tick.w);
+        let jade = vec3f(.058,1.032,.546);
+        ground += jade*((.65*chevron+.084*wash)*range*rush + rails*.062*smoothstep(19.,22.3,p.z))*wheelShade;
+    }
     return lcHaze(p,eye,ground,fx);
 }

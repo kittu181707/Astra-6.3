@@ -34,6 +34,7 @@ for(const name of files){
    const s=sharp(file(name)), {width,height}=await s.metadata()
    assert(width*height>0&&width<=4096&&height<=4096,name)
    assert(width*height*4<=32*1024*1024,'decoded image exceeds the texture upload budget: '+name)
+   if(name.endsWith('labels.webp'))assert.deepEqual([width,height],[640,512],'expected 5 × 4 product atlas')
    if(name.endsWith('stock.webp'))assert.equal(width*3,height*4,'invalid atlas ratio')
    if(name.endsWith('radiance.png'))assert.deepEqual([width,height],[1024,1280],'invalid light probes')
    await s.resize(8).raw().toBuffer()
@@ -144,7 +145,7 @@ for(let j=0;j<count;j++){
  v+=n;t+=e/3;total+=e/3*Math.max(1,c);inst+=c
 }
 assert.equal(i,words.length)
-for(const [role,expected]of [[1,1],[2,1],[3,1],[4,1],[6,4],[7,1],[8,1],[9,1],[10,store.goods.length],[11,store.goods.length],[12,store.loose.length],[13,1],[14,2],[15,1],[16,1]]){
+for(const [role,expected]of [[1,1],[2,1],[3,1],[4,1],[6,4],[7,1],[8,1],[9,1],[10,store.goods.length],[11,store.goods.length],[12,store.loose.length],[13,1],[14,2],[15,1],[16,1],[17,1],[18,1]]){
  const ids=roles.get(role)
  assert.equal(ids?.length,expected,'parts of type '+role)
  if(expected>1)assert.deepEqual(ids,Array.from({length:expected},(_,i)=>i))

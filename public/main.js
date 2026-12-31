@@ -121,11 +121,11 @@ function options(){
  '<p class="soft">Performance turns off bloom and floor reflections. Balanced and High adjust resolution as you race.</p>'+
  '<label>Sound <input type="checkbox" id="audioSetting"></label>'+
  '<label>Master <input type="range" min="0" max="100" id="volume"><output for="volume" id="volValue"></output></label>'+
- '<label>Clerk breathing <input type="range" min="0" max="100" id="clerkVolume"><output for="clerkVolume" id="clerkValue"></output></label>'+
+ '<label>Clerk sounds <input type="range" min="0" max="100" id="clerkVolume"><output for="clerkVolume" id="clerkValue"></output></label>'+
  '<label>Store announcements <input type="checkbox" id="announcements"></label>'+
  '<label>Soften sudden effects <input type="checkbox" id="nightAudio"></label>'+
  '<p class="soft">Headphones help you hear the Clerk around corners.</p>'+
- '<label>Reduced camera motion <input type="checkbox" id="calm"></label>'+
+ '<label>Reduced motion <input type="checkbox" id="calm"></label>'+
  '<p class="minor">Requires a WebGPU browser.</p>'+cta('saveOptions','primary','Done','check'))
  $('quality').value=db.quality
  $('audioSetting').checked=db.sound

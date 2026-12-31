@@ -2,7 +2,8 @@
 // The ready-to-use atlases ship in public/assets, so building does not need these inputs.
 import sharp from 'sharp'
 import {data} from './layout.mjs'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync,existsSync} from 'node:fs'
+import {catalogue} from './catalogue.mjs'
 import {resolve,join} from 'node:path'
 const from=resolve(process.env.ART_INPUTS || '..')
 const dest='public/assets/'
@@ -115,7 +116,9 @@ push(512,512,svg(512,512,dots))
 // decoded RGBA; larger atlases can silently sample the black fallback.
 const layer=await sharp({create:{width:4096,height:3072,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(list).png({compressionLevel:1}).toBuffer()
 await sharp(layer).resize(3328,2496,{kernel:'lanczos3'}).webp({quality:94,smartSubsample:true,effort:5}).toFile(dest+'stock.webp')
-await raw('lc-labels.png').resize(512,512).webp({quality:88}).toFile(dest+'labels.webp')
+// The list icons use the finished 3D packages. Their lighting stays readable
+// even when the store drops into a blackout.
+if (existsSync(dest+'bell.lcm')) await catalogue(dest)
 await raw('lc-terrazzo_tiles-Diffuse.jpg').resize(1536,1536).modulate({saturation:0.47,brightness:1.10}).webp({quality:88}).toFile(dest+'terrazzo.webp')
 const n=1024
 const norm=await raw('lc-worn_tile_floor-nor_gl.jpg').resize(n,n).removeAlpha().raw().toBuffer()

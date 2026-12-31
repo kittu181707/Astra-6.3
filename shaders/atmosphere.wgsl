@@ -1,4 +1,4 @@
-fn lcAtmosphere(p: vec3f, eye: vec3f, lamp: vec4f, time: vec4f, clerk: vec4f, stops: vec3f) -> vec4f {
+fn lcAtmosphere(p: vec3f, eye: vec3f, lamp: vec4f, time: vec4f, clerk: vec4f, stops: vec3f, fault: vec4f) -> vec4f {
     let on = lcPower(p,time);
     let phase = floor((p.z+3.5)/6.82)+floor((p.x+4.4)/8.9)*5.;
     let dip = step(0.974,sin(time.x*1.16+phase*3.1))*step(-0.35,cos(time.x*28. + phase));
@@ -27,6 +27,19 @@ fn lcAtmosphere(p: vec3f, eye: vec3f, lamp: vec4f, time: vec4f, clerk: vec4f, st
         shaft += lcWindow(q)*smoothstep(.0,3.1,q.y)*(1.-smoothstep(-5.,5.,q.x));
     }
     let shafts = shaft*(.0045+.0031*power+.026*lcSkyPulse(time))*stepSize+.51*backlight;
-    let spill = scatter*.074*stepSize*(1.+lamp.w);
+    var spill = scatter*.074*stepSize*(1.+lamp.w);
+    // A brief, local arc, followed by heat bleeding off the failed relay.
+    if (fault.w < 1.1 && time.w>.5) {
+        let age = max(.0,fault.w-.076);
+        let source = fault.xyz;
+        let sep = source-eye;
+        let pointOnRay = ray*clamp(dot(sep,ray),.0,reach);
+        let r = sep-pointOnRay;
+        let airborne = exp(-dot(r,r)*1.81);
+        let near = p-source;
+        let surface = 1./(.34+dot(near,near));
+        let powerDrop = smoothstep(.0,.087,age)*exp(-age*4.81);
+        spill += (.48*airborne+surface*.41)*powerDrop;
+    }
     return vec4f(power,glow,shafts,spill);
 }

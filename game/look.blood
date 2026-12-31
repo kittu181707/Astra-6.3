@@ -1,8 +1,8 @@
 namespace checkout
 
 priv struct Finish {
-    paint: three.Material, rider: three.Material, fabric: three.Material, stone: three.Material, glass: three.Material, dry: three.Material, motes: three.Material
-    beam: tsl.Node, clock: tsl.Node, ghost: tsl.Node, ride: tsl.Node, haunt: tsl.Node
+    paint: three.Material, rider: three.Material, fabric: three.Material, stone: three.Material, glass: three.Material, dry: three.Material, motes: three.Material, ribbons: three.Material
+    fault: tsl.Node, exitLight: tsl.Node, beam: tsl.Node, clock: tsl.Node, ghost: tsl.Node, ride: tsl.Node, haunt: tsl.Node
     l0: tsl.Node, l1: tsl.Node, l2: tsl.Node, l3: tsl.Node, r0: tsl.Node, r1: tsl.Node, r2: tsl.Node, r3: tsl.Node
 }
 
@@ -18,6 +18,8 @@ priv fn sheet(path: str, tiled: bool) -> three.Texture {
 }
 
 priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
+    let fault = tsl.uniform(three.Vector4.new(0.0,5.2,26.98,10.0))
+    let exitLight = tsl.uniform(three.Vector4.new(0.0,0.0,0.0,0.0))
     let beam = tsl.uniform(three.Vector4.new(0.0,21.65,0.0,0.0))
     let clock = tsl.uniform(three.Vector4.new(0.0,0.0,0.0,0.0))
     let ghost = tsl.uniform(three.Vector4.new(-9.0,-6.0,0.0,0.0))
@@ -56,7 +58,7 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
         ("p",p), ("lamp",beam),
         ("l0",l0), ("l1",l1), ("l2",l2), ("l3",l3), ("r0",r0), ("r1",r1), ("r2",r2), ("r3",r3)
     ])
-    let fx = tsl.wgslFn(atmosphereSource(),[common]).call(p,v,beam,clock,ghost,stops)
+    let fx = tsl.wgslFn(atmosphereSource(),[common]).call(p,v,beam,clock,ghost,stops,fault)
     let glass = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
     let sheen = tsl.wgslFn(glassSource(),[common]).call(p,v,trim,grit,ink,fx,clock)
     glass.setTransparent(true)
@@ -112,6 +114,7 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
         ("lightData",a),
         ("axisData",ax),
         ("fx",fx),
+        ("beacon",exitLight),
         ("mirror",reflection),
         ("lamp",beam),
         ("clerk",ghost),
@@ -129,6 +132,7 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
         ("lightData",a),
         ("axisData",ax),
         ("fx",fx),
+        ("beacon",exitLight),
         ("mirror",tsl.vec3(0.006f64,tsl.float(0.014f64),tsl.float(0.018f64))),
         ("lamp",beam),
         ("clerk",ghost),
@@ -144,7 +148,13 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
         ("p",p), ("eye",v), ("tint",ink), ("uv",tsl.uv()), ("lamp",beam),
         ("time",clock), ("grit",wisps), ("clerk",ghost), ("stops",stops)
     ])))
-    Finish { paint, rider, fabric, stone, glass, dry, motes, beam, clock, ghost, ride, haunt, l0, l1, l2, l3, r0, r1, r2, r3 }
+    let ribbons = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
+    ribbons.setTransparent(true)
+    ribbons.setDepthWrite(false)
+    ribbons.setBlending(three.AdditiveBlending)
+    ribbons.setPositionNode(.Some(tsl.wgslFn(ribbonPathSource()).call(tsl.positionGeometry,ink,fault,clock,ride)))
+    ribbons.setColorNode(.Some(tsl.wgslFn(ribbonLightSource()).call(tsl.uv(),ink,fault,ride,clock)))
+    Finish { paint, rider, fabric, stone, glass, dry, motes, ribbons, fault, exitLight, beam, clock, ghost, ride, haunt, l0, l1, l2, l3, r0, r1, r2, r3 }
 }
 
 priv fn post(renderer: three.WebGPURenderer, scene: three.Object3D, camera: three.Object3D, clock: tsl.Node) -> three.RenderPipeline {

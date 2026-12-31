@@ -90,8 +90,10 @@
   <div id="waypoint"><div id="arrow"><svg class="icon" aria-hidden="true"><use href="#ic-go"/></svg></div><b id="way-name"></b><small id="range"></small></div>
   <div id="count"></div>
   <div id="notice" aria-live="polite"></div>
-  <div id="danger" hidden><svg class="icon" aria-hidden="true"><use href="#ic-bag"/></svg> <span>The clerk is close</span></div>
-  <div id="prompt"></div>
+  <div id="alerts">
+    <div id="danger" hidden><svg id="bearing" class="icon" aria-hidden="true"><use href="#ic-go"/></svg><span id="warning">Clerk nearby</span></div>
+    <div id="prompt"></div>
+  </div>
   <aside id="plan"><canvas id="map" width="352" height="395" aria-label="Store map"></canvas><small id="sector"></small></aside>
   <div id="meter">
     <div class="speed"><span id="rate"></span> KM/H</div>

@@ -23,6 +23,7 @@ priv struct Shift {
     nav: Vec<Point>, cost: Vec<f64>, dest: Point, rethink: f64,
     mx: f64, mz: f64, myaw: f64, stalk: f64, freeze: f64, pulse: f64, charge: f64
     total: u64, chain: u64, maxChain: u64, combo: f64, boostCount: u64, mistakes: u64
+    circuit: u64, outage: f64
     event: u64, signal: u64, detail: u64, age: f64, near: u64, closest: u64, bill: u64
 }
 
@@ -68,6 +69,7 @@ priv fn shift(code: u64, night: u64) -> Shift {
         nav: nodes(), cost: paths(), dest: Point { x: 0.0, z: 0.0 }, rethink: 0.0,
         mx: 5.55, mz: 16.12, myaw: -0.83, stalk: 0.0, freeze: 2.4, pulse: 0.0, charge: 1.0,
         total: 0, chain: 0, maxChain: 0, combo: 0.0, boostCount: 0, mistakes: 0,
+        circuit: 9, outage: 10.0,
         event: 0, signal: 0, detail: 0, age: 0.0, near: NONE, closest: 2, bill: 0
     }
 }
@@ -173,7 +175,11 @@ priv fn grab(mut s: Shift) {
     }
     s.bag[id] = true
     s.snag[id] = s.elapsed
-    if id < 18 { s.off[id/2] = true }
+    if id < 18 && !s.off[id/2] {
+        s.off[id/2] = true
+        s.circuit = id/2
+        s.outage = 0.0
+    }
     s.chain = s.chain + 1
     if s.chain > s.maxChain { s.maxChain = s.chain }
     s.combo = 10.0
@@ -383,6 +389,8 @@ priv fn advance(mut s: Shift, delta: f64, pedal: f64, turn: f64, brake: bool, ta
         if command == 3 {
             s.phase = BONUS
             s.slip = 3
+            s.circuit = 9
+            s.outage = 0.0
             s.timer = (s.timer+6.0).min(36.0).max(22.0)
             s.charge = 1.0
             s.mx = 14.0
@@ -420,6 +428,7 @@ priv fn advance(mut s: Shift, delta: f64, pedal: f64, turn: f64, brake: bool, ta
         ping(mut s,13,0)
     }
     s.elapsed = s.elapsed+dt
+    s.outage = (s.outage+dt).min(10.0)
     s.combo = (s.combo-dt).max(0.0)
     if s.combo <= 0.0 { s.chain = 0 }
     s.dash = (s.dash-dt).max(0.0)

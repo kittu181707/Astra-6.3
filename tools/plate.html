@@ -48,7 +48,11 @@ if(view==='ice')wasm.compose(handle,15.495,1.95,19.46,-.024,-.826,61)
 if(view==='rear')wasm.compose(handle,1.27,1.74,-14.01,-.081,.14,65)
 if(view==='fruit')wasm.compose(handle,-2.84,1.873,17.4,-.138,-.585,60)
 if(view==='uniform')wasm.compose(handle,-1.27,1.565,24.15,-.133,-.311,41)
-wasm.still(handle, Math.max(0,['opening','lean','claws','dark','lightning'].indexOf(view)))
+wasm.still(handle, Math.max(0,['opening','lean','claws','dark','lightning','discharge','cinders','return','spray'].indexOf(view)))
+if(view==='discharge')wasm.compose(handle,-.59,2.03,19.64,.067,-.18,56)
+if(view==='cinders')wasm.compose(handle,3.27,1.74,18.87,.086,.335,51)
+if(view==='return')wasm.compose(handle,.25,1.93,16.37,.025,3.16,59)
+if(view==='spray')wasm.compose(handle,-1.79,.754,23.551,-.107,-.74,60)
 if(view==='lean')wasm.compose(handle,-.59,1.63,24.5,-.228,-.19,50)
 if(view==='claws')wasm.compose(handle,3.48,2.12,18.43,.035,-.776,48)
 if(view==='portrait')wasm.compose(handle,-.32,1.633,21.921,-.025,2.42,34)
@@ -63,6 +67,9 @@ const transform=wasm.blood_alloc(7*4,16)>>>0
 const art=(r,i)=>{
  const side=i%2===0?-1:1
  const parent=(x,z,yaw,u=0,h=0,v=0)=>[x+u*Math.cos(yaw)+v*Math.sin(yaw),h,z-u*Math.sin(yaw)+v*Math.cos(yaw),0,yaw]
+ if(r===17)return ['discharge','cinders'].includes(view)?[4.23*.364,3.04+4.23*.109375+.107,13.203]:null
+ if(r===18)return view==='spray'?parent(-.5,21.65,-.29):null
+ if(view==='return'&&[3,4,6].includes(r))return
  if(r===3||r===4)return parent(-.5,21.65,-.29)
  if(r===6)return parent(-.5,21.65,-.29,side*.292,.091,i<2?-.453:.506)
  if(r===7||r===15)return parent(5.55,16.12,-.83)
@@ -74,7 +81,7 @@ const art=(r,i)=>{
    return [p.x,1.28,p.z,0,r===11?1.5:.88+i,0,active?1.18:.83]
  }
  if(r===12){let [x,z]=world.loose[i];return [x,.105,z,0,i*4.11]}
- if(r===13)return
+ if(r===13)return view==='return'?[0,2.03,23.75]:null
  if(r===14)return [4.04,5.67,12.015,0,0,i?.269:3.56]
  return [0,0,0]
 }

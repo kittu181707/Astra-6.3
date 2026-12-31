@@ -300,11 +300,40 @@ function fruitPiece(type,detail=false){
    })
  }
 }
-function baguette(){
- oval(zero,[.049,.251,.053],tint('#e89f4a',36),9,8)
- for(let i=-2;i<=2;i++){
-   const y=i*.07,z=.048-i*i*.0019
-   quad([-.027,y-.01,z],[.027,y+.012,z],[.027,y+.017,z+.003],[-.027,y+.001,z+.003],'#f5c677')
+function baguette(detail=false){
+ // A tapered loaf with a scored crust. Bake the cuts into its curved surface
+ // so they meet the ends cleanly and stay visible in the shopping list.
+ const slice=(t,y)=>{
+   const r=.051*Math.pow(Math.max(.00001,1-Math.pow(y*3.975,4)),.45)
+   const x=r*Math.sin(t)
+   const shoulder=1+.048*Math.sin(3*t+13.1*y)
+   const z=r*Math.cos(t)*shoulder
+   return [x-.011*y,.997*y,z+.0051*Math.cos(y*9.9)]
+ }
+ const steps=detail?26:11,rings=detail?20:10
+ for(let j=0;j<steps;j++){
+   const u=tau*j/steps,w=u+tau/steps
+   for(let k=0;k<rings;k++){
+     const y=-.251+.502*k/rings,top=y+.502/rings
+     const brown=.79+.181*Math.cos(u)+.051*Math.sin(7.63*u+15*y)
+     const mat=dim(tint('#ffac4e',36),brown)
+     quad(slice(u,y),slice(w,y),slice(w,top),slice(u,top),mat)
+   }
+ }
+ const count=detail?10:4
+ for(let k=-2;k<=2;k++){
+   const pick=(a,v)=>{
+     const p=slice(a,k*.072+.022*a+v*Math.max(.018,1-a*a))
+     return add(p,[.0023*Math.sin(a),0,.0028*Math.cos(a)])
+   }
+   for(let i=0;i<count;i++){
+      const a=-.92+1.84*i/count,b=a+1.84/count
+      quad(pick(a,-.012),pick(b,-.012),pick(b,.011),pick(a,.011),tint('#ffe3a6',36))
+      if(detail){
+        quad(pick(a,.011),pick(b,.011),pick(b,.016),pick(a,.016),tint('#824010',36))
+        quad(pick(a,-.016),pick(b,-.016),pick(b,-.012),pick(a,-.012),tint('#a46623',36))
+      }
+   }
  }
 }
 function pineapple(){
@@ -475,7 +504,7 @@ function models(){
  for(let i=0;i<19;i++){
    const item=data.goods[i]
    group(item.name,10,i)
-   if(item.l===15)at(zero,0,baguette,0,.23,[1.91,1.71,1.87])
+   if(item.l===15)at(zero,0,()=>baguette(true),0,.23,[1.91,1.71,1.87])
    else if(item.l===18)pineapple()
    else if(item.l>=16)at(zero,0,()=>fruitPiece(item.l-16,true),0,.09,[.236,.236,.236])
    else{

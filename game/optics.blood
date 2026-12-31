@@ -1,5 +1,6 @@
 namespace checkout
 
+priv struct Terminal { x: f64, y: f64, z: f64 }
 priv struct Rect { x: f64, z: f64, w: f64, d: f64, h: f64 }
 
 // Distance (in units of the unnormalised direction) to the first occluder.

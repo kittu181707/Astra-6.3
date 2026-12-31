@@ -24,7 +24,7 @@ pub fn start(width: f64, height: f64) -> App {
     App {scene,camera,renderer,pipeline,look}
 }
 pub fn plate(mut a: App, role: u64, n: u64, elems: u64, instances: u64, data: [f32], transform: [f32]) {
-    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 2 || role == 15 { a.look.motes } else if role == 4 { a.look.rider } else if role >= 7 && role <= 9 { a.look.fabric } else { a.look.paint }
+    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 17 || role == 18 { a.look.ribbons } else if role == 2 || role == 15 { a.look.motes } else if role == 4 { a.look.rider } else if role >= 7 && role <= 9 { a.look.fabric } else { a.look.paint }
     let m = model(data,n,elems,instances,material)
     m.position().set(transform[0].to_f64(),transform[1].to_f64(),transform[2].to_f64())
     m.rotation().set(transform[3].to_f64(),transform[4].to_f64(),transform[5].to_f64(),"YXZ")
@@ -43,6 +43,16 @@ pub fn still(mut a:App, study:u32) {
     if study==1 { a.look.ride.setValue(three.Vector4.new(-0.73,0.87,-0.32,0.0)) }
     if study==2 { a.look.haunt.setValue(three.Vector4.new(0.94,0.0,6.54,1.0)) }
     if study==3 { a.look.clock.setValue(three.Vector4.new(1.2,511.0,0.0,1.0)) }
+    if study==5 || study==6 {
+        let q = breaker(1)
+        a.look.clock.setValue(three.Vector4.new(4.93,2.0,0.0,1.0))
+        a.look.fault.setValue(three.Vector4.new(q.x,q.y,q.z,if study==5 { 0.329 } else { 0.615 }))
+    }
+    if study==7 {
+        a.look.clock.setValue(three.Vector4.new(3.52,511.0,0.0,1.0))
+        a.look.exitLight.setValue(three.Vector4.new(1.0,0.0,1.0,0.0))
+    }
+    if study==8 { a.look.ride.setValue(three.Vector4.new(0.68,1.28,-0.32,0.0)) }
     if study==4 { a.look.clock.setValue(three.Vector4.new(16.75,0.0,0.0,1.0)) }
 }
 

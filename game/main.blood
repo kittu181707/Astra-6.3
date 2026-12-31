@@ -26,14 +26,14 @@ pub fn start(width: f64, height: f64) -> App {
     App { scene,camera,renderer,look,pipeline,cart,clerk,parts: [],run: shift(1,1),aspect,quality: 1,motion: 1.0 }
 }
 pub fn load(mut a: App, role: u64, id: u64, n: u64, elems: u64, instances: u64, data: [f32]) {
-    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 2 || role == 15 { a.look.motes } else if role == 4 { a.look.rider } else if role >= 7 && role <= 9 { a.look.fabric } else { a.look.paint }
+    let material = if role == 1 { a.look.stone } else if role == 16 { a.look.glass } else if role == 17 || role == 18 { a.look.ribbons } else if role == 2 || role == 15 { a.look.motes } else if role == 4 { a.look.rider } else if role >= 7 && role <= 9 { a.look.fabric } else { a.look.paint }
     let obj = model(data,n,elems,instances,material)
-    if role >= 3 && role <= 6 {
+    if (role >= 3 && role <= 6) || role == 18 {
         a.cart.add(obj)
     } else if (role >= 7 && role <= 9) || role == 15 {
         a.clerk.add(obj)
     } else { a.scene.add(obj) }
-    if role == 1 || (role >= 6 && role < 15 && role != 7) { a.parts.push(Part { node: obj,role,id }) }
+    if role == 1 || role == 17 || role == 18 || (role >= 6 && role < 15 && role != 7) { a.parts.push(Part { node: obj,role,id }) }
 }
 pub fn begin(mut a: App, code: u64, night: u64, quality: u32) {
     a.run = shift(code,night)
@@ -122,6 +122,16 @@ priv fn dress(part: Part, s: Shift, t: f64, reach: f64, motion: f64) {
         let visible = s.closest == LANE
         if obj.visible() != visible { obj.setVisible(visible) }
         obj.position().set(0.0,2.02+0.16*(t*3.0).sin(),23.75)
+    } else if part.role == 17 {
+        let lit = s.outage < 1.66 && motion > 0.0
+        if obj.visible() != lit { obj.setVisible(lit) }
+        if lit {
+            let terminal = breaker(s.circuit)
+            obj.position().set(terminal.x,terminal.y,terminal.z)
+        }
+    } else if part.role == 18 {
+        let wet = s.speed > 4.1 && motion > 0.0
+        if obj.visible() != wet { obj.setVisible(wet) }
     } else if part.role == 14 {
         let sweep = (s.timer/60.0)*6.283185307
         obj.position().set(4.04,5.67,12.015)
@@ -142,6 +152,10 @@ pub fn animate(mut app: App, time: f64) {
     let frozen = if s.off[0] || s.off[1] || s.off[2] || s.slip == 3 { s.freeze } else { 0.0 }
     let grasp = reach*(1.0-(frozen*2.8).min(1.0))
     let turn = wrapAngle(s.cam-s.yaw).min(1.0).max(-1.0)
+    let terminal = breaker(s.circuit)
+    app.look.fault.setValue(three.Vector4.new(terminal.x,terminal.y,terminal.z,s.outage))
+    let lit = if s.closest == LANE { 1.0 } else { 0.0 }
+    app.look.exitLight.setValue(three.Vector4.new(lit,s.drift,s.charge,s.impact))
     app.look.ride.setValue(three.Vector4.new(s.lean,s.speed*0.089,turn,s.impact))
     app.look.haunt.setValue(three.Vector4.new(grasp,frozen,s.stalk,app.motion))
     focus(app.look,s.walls,s.px,s.pz,s.yaw)
