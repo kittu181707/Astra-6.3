@@ -37,7 +37,7 @@ Start The Atrium, press **C** to follow the thief and stand on the blue plate. A
 | Color grading | Individual highlight tints, white balance and cool shadow adjustments distinguish the three rooms. | [Finish](../src/finish.ts) |
 | Emissive bloom | A soft luminance threshold and three downsampled blur levels spread the light of gems, alarms and lanterns. | [Finish](../src/finish.ts) |
 | Volumetric fog | March camera rays through the room up to the opaque depth. Each step uses shadow visibility and animated density. | [Finish](../src/finish.ts) |
-| Depth of field | A depth-aware 22-sample lens follows the thief on entry and in the cinematic replay. Play stays sharp so guards and lasers are readable. | [Finish](../src/finish.ts) |
+| Depth of field | A depth-aware 22-sample lens follows the thief on entry and in the cinematic replay. The lens also pulls in for the victory pose. Play stays sharp so guards and lasers are readable. | [Finish](../src/finish.ts) |
 | Camera damping | Exponential smoothing follows the thief. It keeps movement directions aligned to the screen and eases between overview and follow. | [View](../src/view.ts) |
 
 The 20-joint rigs use distance-driven strides. An inverse kinematics solve places the boots during the grounded portion of each step. [Rig tests](../tests/rig.test.ts) check ground penetration and forward foot slip.
@@ -47,7 +47,7 @@ The 20-joint rigs use distance-driven strides. An inverse kinematics solve place
 | Setting | Shadow map | Linear reflection scale | Fog | Extra work |
 | --- | --- | --- | --- | --- |
 | Eco | 768² | 31% | 5 steps at 1/6 width | Lower pixel count, less frequent reflections, no ambient particles or lens blur |
-| Auto | 1280² | 42% | 9 steps at 1/4 width | Resolution adapts to sustained slow frames |
+| Auto | 1280² | 42% | 9 steps at 1/4 width | Adaptive resolution and optional 2× multisampling on pointer devices at native sizes up to 2.1 MP |
 | High | 2048² | 63% | 14 steps at 1/3 width | Larger first bloom buffer, up to 4× multisampling where the depth and color formats both support it |
 
 These are real-time approximations for WebGL 2. HDR uses a scene-generated environment, GI uses a static probe volume and the transmission model cannot simulate full volumetric scattering within a solid. Low-precision devices can fall back to 8-bit render targets.
@@ -62,6 +62,8 @@ Build first with `npm run build`. Use `npx playwright install chromium` or set `
 npm test
 npm run check:browser
 npm run check:camera
+npm run check:challenge
+npm run check:gold
 npm run check:perf
 ```
 

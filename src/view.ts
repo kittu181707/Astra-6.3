@@ -48,6 +48,7 @@ export class View {
   lastFilm=-10
   follow=false
   intro=0
+  finale=0
   motion=true
   cameraMix=0
   private current=new T.Vector3()
@@ -109,7 +110,7 @@ export class View {
     return {x:(offset.x+1)*this.width*.5,y:(1-offset.y)*this.height*.5}
   }
   resetCamera(){
-    this.intro=0
+    this.intro=this.finale=0
     this.cameraMix=this.follow?1:0
     this.look.set(0,.64,-.1)
     this.current.set(0,0,5)
@@ -157,16 +158,23 @@ export class View {
         this.direction.lerp(offset.set(x,1,this.current.z),push*.49)
       }
     }
+    if(this.finale>0){
+      const q=clamp(this.finale/.68,0,1),ease=q*q*(3-2*q)
+      cam.position.lerp(offset.set(a.x+1.07,2.14,a.z+4.58+narrow*.91),ease)
+      this.direction.lerp(offset.set(a.x-.077,1.14,a.z+.17),ease)
+      cam.fov+=(33+14*narrow-cam.fov)*ease
+    }
     cam.lookAt(this.direction)
     cam.updateProjectionMatrix()
   }
   render(sim:Heist,clock:number,dt:number,film=false){
     if(!this.ground || !this.finish || !this.lighting)return
     this.renderer.info.reset()
+    this.finale=sim.phase==='won'&&this.motion&&!film?Math.min(1,this.finale+dt):0
     const u=this.ground.material.uniforms
     u.thief.value.set(sim.player.x,0,sim.player.z)
     u.exitGlow.value=sim.carrying?1:0
-    u.siren.value=sim.seen*(.7+.3*Math.sin(clock*12))
+    u.siren.value=sim.phase==='won'?0:sim.seen*(.7+.3*Math.sin(clock*12))
     const max=Math.max(0,12.65-9.12*this.camera.aspect)
     const target=clamp(sim.player.x,-max,max)
     if(film){
@@ -190,7 +198,8 @@ export class View {
     const detail=this.quality==='high'?2:this.quality==='eco'?0:1
     this.camera.updateMatrixWorld()
     if(this.stage)this.stage.motes.material.uniforms.height.value=this.renderer.domElement.height
-    this.stage?.draw(sim,this.camera,clock,detail===0)
+    const raise=clamp(this.finale/.48,0,1)
+    this.stage?.draw(sim,this.camera,clock,detail===0,raise*raise*(3-2*raise))
     this.scene.updateMatrixWorld()
     this.lighting.update(this.renderer,clock,detail===0,detail===2?2048:detail===1?1280:768)
     if(detail>0 || this.frame%3===0 || film){
@@ -201,7 +210,7 @@ export class View {
       this.lighting.reflecting(false)
     }
     this.frame++
-    const focus=film||this.intro>.43?offset.set(sim.player.x,1.16,sim.player.z).distanceTo(this.camera.position):0
+    const focus=film||this.intro>.43||this.finale>.39?offset.set(sim.player.x,1.16,sim.player.z).distanceTo(this.camera.position):0
     this.finish.render(this.renderer,this.scene,this.camera,detail,focus)
   }
   destroy(){

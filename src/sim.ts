@@ -7,6 +7,7 @@ export const DASH_CD = 1.65, DASH_TIME = .183, SPEED = 4.85
 export const PLATE = 1.06, CHARGE = .56, TAKE = 1.32, EXIT = 1.26
 export const FOV = Math.PI * .36, RANGE = 4.75
 export const MAX_TRACKS = 4
+export const MAX_ARCHIVE_TICKS = 18000
 export const clamp = (v:number,l:number,h:number) => Math.max(l,Math.min(h,v))
 export const strideRate = (speed:number) => 4.92-1.42*clamp((speed-1.2)/3.6,0,1)
 export const dist = (a:Point,b:Point) => Math.hypot(a.x-b.x,a.z-b.z)
@@ -86,6 +87,7 @@ export class Heist {
   guards:Guard[]
   frames:Pose[]=[]
   inputs:Input[]=[]
+  earlier:Input[][]=[]
   tracks:Track[]=[]
   echoes:Actor[]=[]
   plates:boolean[]=[]
@@ -116,6 +118,7 @@ export class Heist {
   get score(){return Math.max(100,Math.round(10000+2000*this.secured-85*this.elapsed-300*this.catches+Math.min(this.diversions,3)*100))}
   get unassigned(){return this.job.plates.findIndex((_,i)=>!this.tracks.some(t=>t.plate===i))}
   get goal(){
+    if (this.phase==='won') return 'Escaped with '+this.job.stone
     if (this.carrying) return 'Escape through the green exit'
     if (this.open) return 'Steal the diamond'
     if (this.charge>0) return 'Stay on the plate to rewind'
@@ -153,6 +156,8 @@ export class Heist {
     // Keep plate workers, recycling only the oldest spare distraction.
     if(this.tracks.length>=MAX_TRACKS) this.tracks.splice(this.tracks.findIndex(t=>t.plate<0),1)
     this.tracks.push({frames:this.frames,plate,reason,id:this.take})
+    if(this.totalTicks<=MAX_ARCHIVE_TICKS)this.earlier.push(this.inputs)
+    else this.earlier=[]
     this.cue(reason,this.player)
   }
   private updateEchoes(){

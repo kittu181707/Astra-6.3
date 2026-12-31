@@ -84,7 +84,7 @@ function helmet(b:Kit){
   b.orb(0,.103,.215,.311,.046,.218,boot,.56,.22)
   b.box(0,.19,.29,.091,.095,.022,lightGold,.67,0,0,PI/4)
 }
-export function figure(isGuard=false){
+export function figure(isGuard=false,stone=0x3eeaff){
   const b=new Kit(), tunic=isGuard?0x334565:fabric
   b.bone=torso
   // Fitted jacket, belt, buckle and cross-body equipment.
@@ -131,7 +131,7 @@ export function figure(isGuard=false){
   if(!isGuard){
     b.orb(0,.567,0,.348,.124,.293,red,.08,.12)
     b.orb(.012,.611,.029,.343,.098,.292,orange,.18,-.049,.09,-.144)
-    b.orb(-.18,.597,-.221,.131,.108,.124,bright)
+    b.orb(.18,.597,-.221,.131,.108,.124,bright)
     for(const s of [-1,1]){
       b.tri([s*.317,.639,.085],[s*.249,.507,.183],[.042,.421,.263],0xc33518,.15)
       b.tri([s*.317,.639,.085],[.042,.421,.263],[-.026,.555,.334],s>0?0xf34216:0xe83510,.12)
@@ -152,7 +152,7 @@ export function figure(isGuard=false){
       }
     }
     b.bone=loot
-    diamond(b,0,0,0,.157,0x3eeaff,true)
+    diamond(b,0,0,0,.157,stone,true)
   }else{
     b.box(0,.402,-.255,.243,.039,.023,0xff552f,2)
     b.box(0,.476,.191,.22,.045,.05,lightGold,1)
@@ -201,7 +201,7 @@ export function figure(isGuard=false){
   }
   return b.geometry(true)
 }
-const local=new T.Matrix4(), euler=new T.Euler()
+const local=new T.Matrix4(), euler=new T.Euler(), scaleGem=new T.Vector3()
 export class Figure{
   bones=Array.from({length:20},()=>new T.Matrix4())
   mesh:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
@@ -216,7 +216,10 @@ export class Figure{
     if(parent<0)this.bones[i].copy(local)
     else this.bones[i].multiplyMatrices(this.bones[parent],local)
   }
-  place(a:Pose,time:number,alpha=1,carry=false,alert=0,stun=false){
+  jewel(out:T.Vector3){
+    return this.mesh.localToWorld(out.setFromMatrixPosition(this.bones[loot]))
+  }
+  place(a:Pose,time:number,alpha=1,carry=false,alert=0,stun=false,victory=0){
     const guard=this.guard
     const {mesh}=this
     mesh.visible=alpha>.001
@@ -260,18 +263,30 @@ export class Figure{
       this.bone(shin+i,thigh+i,0,-femur,0,knee)
       this.bone(ankle+i,shin+i,0,-tibia,0,dash?(i===0?.45:-.59):toe-upper-knee,0,-s*.042)
       const swing=guard&&i===1?-.1:(guard?.83:1.02)*wave*s
-      this.bone(arm+i,torso,s*.302,.461,0,dash?.83:swing+.23,0,s*(.172+k*.135))
-      this.bone(forearm+i,arm+i,.029*s,-.29,0,guard&&i===1?-1.49:dash?-.12:-.57-k*.84)
+      const raise=i===0?victory:0
+      const upperArm=dash?.83:swing+.23
+      const lowerArm=guard&&i===1?-1.49:dash?-.12:-.57-k*.84
+      this.bone(arm+i,torso,s*.302,.461,0,upperArm+(-1.16-upperArm)*raise,0,s*(.172+k*.135))
+      this.bone(forearm+i,arm+i,.029*s,-.29,0,lowerArm+(-1.98-lowerArm)*raise)
     }
     if(!guard){
       for(let i=0;i<6;i++){
         const j=i%3,l=i<3?.327:.229
         const ripple=Math.sin(time*6+i*.81)
-        if(j===0)this.bone(tail+i,torso,-.154,.61,-.169,-pitch-.76+k*.88+ripple*.1,i===0?.623:.23,i===0?-.35:.4)
+        if(j===0)this.bone(tail+i,torso,.154,.61,-.169,-pitch-.31+k*.51+ripple*.12,
+          i===0?-1.07+.83*k:-.53+.43*k,i===0?.52:-.54)
         else this.bone(tail+i,tail+i-1,0,0,-l,.29*ripple+.035,.24*Math.cos(time*4-i),.24*ripple)
       }
       this.bone(loot,torso,0,.318,-.292,0,time*3.46)
       if(!carry)this.bones[loot].makeScale(0,0,0)
+      else if(victory>0){
+        const j=this.bones[loot].elements
+        const x=j[12]*(1-victory)-.375*victory-.39*Math.sin(PI*victory)
+        const y=j[13]*(1-victory)+(1.645+.022*Math.sin(time*6))*victory
+        const z=j[14]*(1-victory)+.449*victory
+        this.bone(loot,-1,x,y,z,.12,time*3.46)
+        this.bones[loot].scale(scaleGem.setScalar(1+.25*victory))
+      }
     }
   }
 }

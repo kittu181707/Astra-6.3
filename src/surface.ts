@@ -253,7 +253,15 @@ export const fragmentPBR=surface+`
     #ifdef ECHO
       float scan=.5+.5*cos(145.*vWorld.y-clock*10.);
       c=vec3(.007,.48,.89)+c*vec3(.23,.62,.81)+vec3(.17,1.7,2.61)*pow(1.-nv,2.)+vec3(.01,.12,.2)*scan;
-      if(fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.54)>opacity)discard;
+    #endif
+    #ifdef RIG
+      if(opacity<.999){
+        float noise=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
+        #ifndef ECHO
+          c=mix(vec3(.04,.95,1.29),c,opacity);
+        #endif
+        if(noise>opacity)discard;
+      }
     #endif
     gl_FragColor=vec4(min(c,vec3(32.)),1.);
   }

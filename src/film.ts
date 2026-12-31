@@ -47,6 +47,7 @@ export class Screening {
     this.slider.addEventListener('input',()=>{
       this.pause()
       this.cursor=Number(this.slider.value)
+      this.view.resetCamera()
       this.draw(false)
       this.buttons()
     })
@@ -70,7 +71,7 @@ export class Screening {
     this.buttons()
     this.draw(false)
   }
-  private draw(audible:boolean){
+  private draw(audible:boolean,dt=1/60){
     const frame=Math.floor(this.cursor)
     if(frame<this.replay.tick){
       this.replay=this.original.playback()
@@ -84,7 +85,7 @@ export class Screening {
       this.view.stage?.burst(cue,point,sim.time)
     }
     for(let i=sim.tick;i<frame;i++)sim.step(this.original.inputs[i])
-    this.view.render(sim,this.cursor/HZ,1/60,this.follow)
+    this.view.render(sim,this.cursor/HZ,dt,this.follow)
     this.slider.value=''+frame
     this.status.textContent=(frame/HZ).toFixed(1)+' / '+this.original.time.toFixed(1)+'s'
   }
@@ -94,7 +95,7 @@ export class Screening {
     const step=this.last?clamp((t-this.last)/1000,0,.09):0
     this.last=t
     this.cursor=Math.min(this.original.tick,this.cursor+step*HZ*.72)
-    this.draw(true)
+    this.draw(true,step||1/60)
     if(this.cursor>=this.original.tick)this.pause()
     else this.request=requestAnimationFrame(this.run)
   }

@@ -13,22 +13,27 @@ const audio=(p:Profile)=>tool('sound',p.muted?'muted':'loud',p.muted?'Enable sou
 const expand=()=>document.fullscreenEnabled?tool('fullscreen',document.fullscreenElement?'exit':'fullscreen','Toggle fullscreen'):''
 const brand=`<svg viewBox="0 0 40 24" class="brand" aria-hidden="true"><path fill="currentColor" d="M19 0L13 24 0 12ZM39 0L33 24 20 12Z"/></svg>`
 const sparks=Array.from({length:26},(_,i)=>`<i style="--i:${i};--x:${(i*397)%99}%;--y:${(i*139)%95}%;--s:${(i*18)%5+3}s"></i>`).join('')
-export function menu(data:Profile){
+export function menu(data:Profile,rival?:Heist){
   const step=jobs.findIndex(j=>!data.jobs[j.seed])
   return `<main class="menu">
     <div class="sparks">${sparks}</div>
     <div class="tools">${audio(data)}${tool('settings','settings','Settings')}${expand()}</div>
     <div class="title-block">
-      <div class="eyebrow">${brand} A time-loop heist</div>
+      <div class="eyebrow">${brand} ${rival?'Score challenge':'A time-loop heist'}</div>
       <h1>${doubleTake}</h1>
-      <p>Steal the diamond. Escape with help<br class="break"> from your past selves.</p>
+      ${rival?`<p>${rival.job.title} &nbsp;·&nbsp; ${rival.elapsed.toFixed(2)}s<br>Can you beat <strong class="rival">${pretty(rival.score)} points</strong>?</p>
+      <nav>
+        ${action('beat','Take the challenge')}
+        ${secondary('watch','Watch their escape','play')}
+        ${secondary('menu','Main menu','home')}
+      </nav>`:`<p>Steal the diamond. Escape with help<br class="break"> from your past selves.</p>
       <nav>
         ${action('start',step>0?'Continue heist':'Start heist')}
         ${secondary('jobs','Choose heist','list')}
         ${secondary('help','How to play','help')}
-      </nav>
+      </nav>`}
     </div>
-    <button class="daily" data-do="daily">${icon('daily')}<span><b>Daily heist</b><small>${data.jobs[daily().seed]?'Completed today':'New route every day'}</small></span>${icon('next')}</button>
+    <button class="daily" data-do="daily" ${rival?'hidden':''}>${icon('daily')}<span><b>Daily heist</b><small>${data.jobs[daily().seed]?'Completed today':'New route every day'}</small></span>${icon('next')}</button>
     <button class="credits" data-do="credits">${icon('info')} Credits</button>
   </main>`
 }
@@ -69,7 +74,7 @@ export function hud(job:Job,p:Profile) {
     <div id="performance" ${p.stats?'':'hidden'}></div>
   </section>`
 }
-export type Panel='jobs'|'settings'|'help'|'credits'|'pause'|'won'|'error'
+export type Panel='jobs'|'settings'|'help'|'credits'|'pause'|'won'|'share'|'error'
 const medal=(earned:boolean)=>`<i class="medal ${earned?'earned':''}">${icon('gem')}</i>`
 const medallions=(earned:boolean[]=[])=>[0,1,2].map(i=>medal(!!earned[i])).join('')
 const slot=(id:string,n:string,title:string,c:string,pts?:number,medals?:boolean[])=>`<button class="slot" style="--tone:${c}" data-do="${id}">
@@ -109,20 +114,30 @@ export function pause(job:Job){
   return frame('Paused',job.title,action('resume','Resume')+
     secondary('restart','Restart heist','rotate')+secondary('help','How to play','help')+secondary('settings','Settings','settings')+secondary('menu','Main menu','home'))
 }
-export function won(sim:Heist,best:boolean,saved:boolean){
-  const next=sim.job.seed<3
+export function won(sim:Heist,best:boolean,saved:boolean,rival?:Heist){
+  const next=!rival && sim.job.seed<3
+  const gap=sim.score-(rival?.score??0)
+  const outcome=gap>0?'Challenge won by '+pretty(gap)+' points':gap===0?'You tied the challenge':pretty(-gap)+' points short'
   const goal=(i:number,text:string)=>`<div class="result ${sim.medals[i]?'met':''}">${medal(sim.medals[i])}${text}</div>`
   return frame('Heist complete',sim.job.title,`
     <div class="score"><strong>${pretty(sim.score)}</strong> pts <small>${best?'Personal best':''}</small></div>
     <div class="run"><span>${sim.elapsed.toFixed(2)}s</span><span>${sim.take} takes</span><span>${sim.diversions} distraction${sim.diversions===1?'':'s'}</span></div>
+    ${rival?`<p class="versus">${outcome} · Target ${pretty(rival.score)}</p>`:''}
     ${goal(0,'Escaped with '+sim.job.stone)}
     ${goal(1,'All gold on the final take ('+sim.secured+'/3)')}
     ${goal(2,'No captures or timeouts · Under '+sim.job.par+'s total')}
     ${saved?'':'<p class="sub">Storage disabled. Scores last until you close this tab.</p>'}
     ${action(next?'next':'again',next?'Next heist':'Play again',next?'next':'rotate')}
-    ${secondary('film','Watch escape','play')}
+    <div class="replay-actions">${secondary('film','Watch escape','play')}${secondary('share','Challenge a friend','link')}</div>
     ${next?secondary('again','Play again','rotate'):secondary('jobs','Choose heist','list')}
     ${secondary('menu','Main menu','home')}`,false)
+}
+export function share(sim:Heist){
+  return frame('Challenge a friend',sim.job.title,
+    `<p>Send your escape with a target of <strong class="rival">${pretty(sim.score)} points</strong>. Anyone with the link can watch the finish or play the same heist.</p>
+     <input class="link-text" aria-label="Challenge link" readonly placeholder="Preparing your replay…">
+     <p class="sub" id="link-status" role="status">Only your game moves and room are included in the link.</p>`+
+     action('copy','Copy link','copy')+secondary('back','Back to results','next'))
 }
 export function credits(){
   return frame('Credits','Double Take',`<p>Designed and built by kittu181707 with OpenAI Codex. Original character rigs, museum, lighting and game logic were made for this game.</p>

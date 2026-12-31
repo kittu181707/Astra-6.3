@@ -140,6 +140,7 @@ export function motes(job:Job){
 const stepMatrix=new T.Matrix4(),spin=new T.Quaternion(),size=new T.Vector3(),pos=new T.Vector3(),angle=new T.Euler()
 export class Treads {
   texture:T.CanvasTexture
+  private tint=new T.Color(0x1fceff)
   mesh:T.InstancedMesh<T.PlaneGeometry,T.MeshBasicMaterial>
   constructor(){
     const c=texCanvas(64,112)
@@ -159,17 +160,18 @@ export class Treads {
   }
   draw(s:Heist){
     let n=0
-    const tint=new T.Color(0x1fceff)
+    const tint=this.tint
     for(const a of s.echoes){
       const fr=a.track.frames
-      let foot=1,prev=-100
-      for(let i=Math.min(fr.length-1,s.tick-3);i>=Math.max(0,s.tick-165);i--){
+      // Only stamp at a recorded mid-stance crossing. This keeps existing
+      // prints fixed as the next pose is added, including when seeking.
+      for(let i=Math.min(fr.length-1,s.tick-3);i>=Math.max(1,s.tick-165)&&n<84;i--){
         const pt=fr[i]
-        if(pt.speed<.3 || Math.abs(pt.stride-prev)<2.63 || n===84)continue
+        const step=Math.floor(pt.stride/Math.PI)
+        if(pt.speed<.3 || pt.dashing || step===Math.floor(fr[i-1].stride/Math.PI))continue
         const f=Math.max(0,1-(s.tick-i)/165)
-        prev=pt.stride
-        const dx=.117*Math.cos(pt.yaw)*foot,dz=-.117*Math.sin(pt.yaw)*foot
-        foot*=-1
+        const foot=step%2===0?-1:1
+        const dx=.129*Math.cos(pt.yaw)*foot,dz=-.129*Math.sin(pt.yaw)*foot
         pos.set(pt.x+dx,.031,pt.z+dz)
         spin.setFromEuler(angle.set(-Math.PI/2,pt.yaw+Math.PI,0,'YXZ'))
         size.set(.265,.435,1.)

@@ -8,6 +8,7 @@ import { Treads, motes, waterPatches } from './elements.ts'
 
 const cyan=0x32ddff, orange=0xff5221, green=0x4dffc1, yellow=0xffbf4a, ruby=0xff311a
 const floorY=.024
+const jewelPosition=new T.Vector3()
 
 type Burst=Point & {y:number,birth:number,color:number}
 const tone=(cue:Cue):number=>{
@@ -33,7 +34,7 @@ export class Stage {
   constructor(root:T.Scene,job:Job,texture:T.Texture){
     this.motes=motes(job)
     root.add(this.motes,this.treads.mesh,waterPatches(job))
-    const thief=figure(),officer=figure(true)
+    const thief=figure(false,job.color),officer=figure(true)
     this.hero=new Figure(thief)
     this.guard=job.routes.map(()=>new Figure(officer,true))
     this.ghosts=Array.from({length:MAX_TRACKS},()=>new Figure(thief,false,true))
@@ -174,7 +175,7 @@ export class Stage {
       }
     }
   }
-  draw(sim:Heist,camera:T.Camera,t:number,low:boolean){
+  draw(sim:Heist,camera:T.Camera,t:number,low:boolean,victory=0){
     this.motes.material.uniforms.clock.value=t
     this.motes.visible=!low
     this.treads.draw(sim)
@@ -186,7 +187,9 @@ export class Stage {
     this.locks(sim,t)
     this.guard.forEach((model,i)=>{
       const g=sim.guards[i]
-      model.place(g,t,1,false,g.focus,g.stun>0)
+      const remaining=1-clamp(victory*1.72,0,1)
+      model.place(g,t,remaining,false,g.focus*remaining,g.stun>0)
+      if(victory>0)return
       l.sight(g,sim.job.blocks)
       this.shadowAt(g)
       const c=g.lure>=0?cyan:g.aggro>0?ruby:orange
@@ -212,11 +215,18 @@ export class Stage {
     })
     const turn=clamp(sim.tick/9,0,1)
     const yaw=-.44+angleDiff(hero.yaw+.44)*(turn*turn*(3-2*turn))
-    this.hero.place(turn<1?{...hero,yaw}:hero,t,1,sim.carrying,sim.seen*.24)
+    const pose=victory>0?{...hero,speed:hero.speed*(1-victory),dashing:false,
+      yaw:hero.yaw+angleDiff(-.26-hero.yaw)*victory}:turn<1?{...hero,yaw}:hero
+    this.hero.place(pose,t,1,sim.carrying,sim.seen*.24,false,victory)
+    if(sim.carrying){
+      const pt=this.hero.jewel(jewelPosition),color=sim.job.color
+      this.aura.put(pt.x,pt.y,pt.z,1.08,1.08,color,.32)
+      l.spark(pt.x-.087,pt.y+.078,pt.z+.09,.168+victory*.136,color,.65+.31*Math.sin(t*5.2))
+    }
     this.shadowAt(hero)
-    const c=hero.dashing?0xffec87:orange
+    const c=victory>0?green:hero.dashing?0xffec87:orange
     l.ring(hero,sim.onPlate>=0?.191:.054,.49,.045,c,.89)
-    this.aura.put(hero.x,1.43,hero.z,1.37,1.13,c,.24)
+    this.aura.put(hero.x,1.43,hero.z,1.37,1.13,c,.24*(1-victory))
     if(sim.phase==='rewind') {
       this.trail(sim.frames,sim.frames.length-1,cyan,.24,100,.74)
       l.ring(hero,.22,.52+sim.travel*2,.073,cyan,.81)

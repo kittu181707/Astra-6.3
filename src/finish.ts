@@ -34,13 +34,12 @@ const scatter=`
     float optical=0.,lit=0.;
     #pragma unroll_loop_start
     for ( int i = 0; i < 14; i ++ ) {
-      {
-      float enabled=step(float(UNROLLED_LOOP_INDEX)+.5,stepCount);
-      float free=textureLod(depthSun,sc,0.)*enabled;
+      if(float(UNROLLED_LOOP_INDEX)<stepCount){
+      float free=textureLod(depthSun,sc,0.);
       float fog=textureLod(relief,w.xz*.066+vec2(.009,-.006)*clock+w.y*.063,2.).b;
       float smoke=smoothstep(.25,.83,fog)*.28+.39;
       float density=smoke*exp(-.23*w.y)*(1.-smoothstep(5.4,7.,w.z))*dt;
-      optical+=density*enabled;
+      optical+=density;
       lit+=free*density;
       w+=d;
       sc+=ds;
@@ -147,6 +146,7 @@ export class Finish {
   private color:T.WebGLRenderTarget
   private fog:T.WebGLRenderTarget
   private samples?:number
+  private autoSamples=0
   private glow:T.WebGLRenderTarget[]
   private blur:T.ShaderMaterial
   private merge:T.ShaderMaterial
@@ -191,8 +191,10 @@ export class Finish {
       const rgba=choices(this.color.texture.type===T.HalfFloatType?gl.RGBA16F:gl.RGBA8)
       const depth=choices(gl.DEPTH_COMPONENT24)
       this.samples=[4,2].find(n=>rgba?.includes(n)&&depth?.includes(n))??0
+      if(!matchMedia('(pointer: coarse)').matches && rgba?.includes(2) && depth?.includes(2))this.autoSamples=2
     }
-    const samples=detail===2?this.samples:0
+    const native=w>=window.innerWidth*.99 && w*h<=2100000
+    const samples=detail===2?this.samples:detail===1&&native?this.autoSamples:0
     if(this.color.samples!==samples){
       this.color.dispose()
       this.color.samples=samples

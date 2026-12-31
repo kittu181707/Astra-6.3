@@ -2,7 +2,7 @@
 
 **Steal a diamond with your past selves.** Stand on a security plate to record your first route. After time rewinds, your echo holds it down while you take a different path. Even getting caught helps, because the patrols can follow a decoy on the next take.
 
-[Play Double Take](https://kittu181707.github.io/Astra-6.3/) · [Rendering and tests](docs/rendering.md) · [Art and audio notes](docs/art-direction.md) · [Credits and licenses](public/licenses.txt)
+[Play Double Take](https://kittu181707.github.io/Astra-6.3/) · [Beat the 15,011-point escape](https://kittu181707.github.io/Astra-6.3/#take1=eJxjYGBgZMzZ_4EBFYTAGHCZADQVDIw59mi6GOFq4Loi7J8tmJdWb31mP5RmiEBXw1yBYbsDuskMPTAGXIYVXYQxBENNDYY5rBgiGL4AAKoVIBA) · [Rendering and tests](docs/rendering.md) · [Art and audio notes](docs/art-direction.md) · [Credits and licenses](public/licenses.txt)
 
 ![Double Take artwork showing the jewel thief and their echo](public/cover.webp)
 
@@ -26,6 +26,12 @@ Use a current WebGL 2 browser on a laptop, desktop or phone. Landscape gives the
 A dash can slip through a guard or cross an active laser. Plan for the cooldown. Every rewind starts a fresh countdown, but your total active time across takes affects your score. Timed-out or intercepted routes reappear as distractions. You can have four active echoes. The oldest spare decoy leaves when the crew fills up, and plate holders stay.
 
 After an escape, select **Watch escape** to review the winning take and its echoes from a moving camera. Pause, scrub to a close call and switch to a wide view to plan your next run.
+
+### Challenge a friend
+
+Choose **Challenge a friend → Copy link** on the results screen. The link contains the room and a compressed recording of your game controls. Your friend can watch the final take or try to beat the score. Their browser simulates every take, including failed attempts, and computes the score from the run. Watching does not count as a win. The [all-gold sample](https://kittu181707.github.io/Astra-6.3/#take1=eJxjYGBgZMzZ_4EBFYTAGHCZADQVDIw59mi6GOFq4Loi7J8tmJdWb31mP5RmiEBXw1yBYbsDuskMPTAGXIYVXYQxBENNDYY5rBgiGL4AAKoVIBA) uses scripted movement and dash inputs in the same simulation.
+
+A challenge link holds up to five minutes of active play and 12,000 encoded characters. Long runs with continuous analog steering can hit the size limit sooner. The recording stays in the URL fragment. Anyone you give the URL can see the run. Copying a link never sends a message.
 
 Choose from three contracts or a daily variation that changes at midnight UTC. Progress, best results and preferences are local to the browser. No analytics, sign-in or remote saves.
 

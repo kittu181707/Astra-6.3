@@ -11,6 +11,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "check:browser": "node tests/browser.mjs",
     "check:camera": "node tests/camera.mjs",
+    "check:challenge": "node tests/challenge.mjs",
+    "check:gold": "node tests/gold.mjs",
     "check:perf": "node tests/perf.mjs"
   },
   "dependencies": {

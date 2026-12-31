@@ -1,3 +1,4 @@
+import {daily} from './jobs.ts'
 import type {Quality} from './view.ts'
 import type {Heist} from './sim.ts'
 
@@ -20,6 +21,9 @@ export function remember(sim:Heist,data:Profile){
   const best=!last || sim.score>last.score
   data.jobs[key]={score:Math.max(last?.score||0,sim.score), time:Math.min(last?.time||Infinity,sim.elapsed),
     medals:sim.medals.map((m,i)=>m||!!last?.medals?.[i])}
-  for(const k in data.jobs)if(+k>3 && k!==key && sim.job.seed>3)delete data.jobs[k]
+  if(sim.job.seed>3){
+    const today=daily().seed
+    for(const k in data.jobs)if(+k>3 && +k!==today && k!==key)delete data.jobs[k]
+  }
   return {best,saved:save(data)}
 }
