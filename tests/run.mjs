@@ -27,6 +27,7 @@ try {
     Math.random = window.saved
   })
   await p.waitForTimeout(500)
+  assert.match(await p.textContent('#clock'), /^(04∶00|03∶[0-5]\d)$/)
   await shot('street')
   await p.keyboard.press('v')
   assert.equal(await p.textContent('#message'), 'Wide view')

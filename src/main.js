@@ -243,7 +243,10 @@ async function start() {
   mode = 'play'
   update(0)
   world.render()
-  prev = performance.now()
+  // The first GPU upload can finish after this frame's timestamp.
+  // Start the countdown on the next presented frame.
+  prev = null
+  $('clock').textContent = clock(remaining)
   lock()
 }
 function finish(won) {
@@ -372,7 +375,9 @@ function digit(n) {
   } else if (guess.length < 3) guess.push(Number(n))
   showGuess()
 }
-let drag = null
+let drag = null,
+  dragX = 0,
+  dragY = 0
 $('view').onpointerdown = (e) => {
   if (mode === 'play') {
     if (e.pointerType === 'mouse') {
@@ -383,6 +388,8 @@ $('view').onpointerdown = (e) => {
       lock()
     }
     drag = e.pointerId
+    dragX = e.clientX
+    dragY = e.clientY
     $('view').setPointerCapture(e.pointerId)
   }
 }
@@ -396,7 +403,11 @@ document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement) look(e.movementX * 0.0024, e.movementY * 0.0024)
 })
 $('view').onpointermove = (e) => {
-  if (!document.pointerLockElement && e.pointerId === drag) look(e.movementX * 0.005, e.movementY * 0.005)
+  if (!document.pointerLockElement && e.pointerId === drag) {
+    look((e.clientX - dragX) * 0.005, (e.clientY - dragY) * 0.005)
+    dragX = e.clientX
+    dragY = e.clientY
+  }
 }
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && mode === 'play') pause()
@@ -640,7 +651,7 @@ function map() {
 let prev = performance.now()
 function loop(now) {
   requestAnimationFrame(loop)
-  const elapsed = (now - prev) / 1000
+  const elapsed = prev === null ? 0 : Math.max(0, (now - prev) / 1000)
   prev = now
   if (mode !== 'play' && mode !== 'safe') return
   remaining = Math.max(0, remaining - elapsed)
