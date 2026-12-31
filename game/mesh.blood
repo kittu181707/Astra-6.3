@@ -26,7 +26,16 @@ priv fn model(data: [f32], count: u64, elements: u64, copies: u64, material: thr
     geometry.setAttribute("ink",three.Float32BufferAttribute.new(move ink,4.0))
     geometry.setIndex(move indices)
     geometry.computeBoundingSphere()
-    if copies == 0 { return three.Mesh.new(geometry,.Some(material)) }
+    // Products, racks and actors go first, the building shell last. Batches
+    // share an origin, so distance sorting cannot spot what the shell hides.
+    // Transparent draws keep the renderer's own order.
+    let extent = 0.0
+    if !material.transparent() { if geometry.boundingSphere() is .Some(bound) { extent = bound.radius } }
+    if copies == 0 {
+        let solid = three.Mesh.new(geometry,.Some(material))
+        solid.setRenderOrder(extent)
+        return solid
+    }
     let mesh = three.InstancedMesh.new(geometry,material,copies.to_u32())
     for i: u64 in 0..copies {
         let n = count*12+elements+12*i
@@ -37,5 +46,6 @@ priv fn model(data: [f32], count: u64, elements: u64, copies: u64, material: thr
               0.0,0.0,0.0,1.0)
         mesh.setMatrixAt(i.to_u32(),x)
     }
+    mesh.setRenderOrder(extent)
     mesh
 }

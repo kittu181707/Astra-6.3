@@ -2,7 +2,7 @@
 namespace checkout
 pub fn root() {}
 pub struct App {
-    scene: three.Object3D, camera: three.Object3D, renderer: three.WebGPURenderer, pipeline: three.RenderPipeline
+    scene: three.Object3D, camera: three.Object3D, renderer: three.WebGPURenderer, pipeline: Film
 }
 pub fn start(width: f64, height: f64) -> App {
     let renderer = three.WebGPURenderer.new()
@@ -28,7 +28,7 @@ pub fn start(width: f64, height: f64) -> App {
     App { scene,camera,renderer,pipeline }
 }
 pub fn animate(mut app: App, time: f64) {
-    app.pipeline.render(mut app.renderer)
+    app.pipeline.chain.render(mut app.renderer)
 }
 pub fn resize(mut app: App, width: f64, height: f64) {
     app.renderer.setSize(width,height)

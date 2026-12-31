@@ -5,7 +5,7 @@ priv struct Part { node: three.Object3D, role: u64, id: u64 }
 
 pub struct App {
     scene: three.Object3D, camera: three.Object3D, renderer: three.WebGPURenderer
-    look: Finish, pipeline: three.RenderPipeline, cart: three.Object3D, clerk: three.Object3D
+    look: Finish, pipeline: Film, cart: three.Object3D, clerk: three.Object3D
     parts: Vec<Part>, run: Shift, aspect: f64, quality: u32, motion: f64
 }
 pub fn start(width: f64, height: f64) -> App {
@@ -37,6 +37,7 @@ pub fn load(mut a: App, role: u64, id: u64, n: u64, elems: u64, instances: u64, 
 }
 pub fn begin(mut a: App, code: u64, night: u64, quality: u32) {
     a.run = shift(code,night)
+    if (a.quality==2) != (quality%4==2) { setFilm(a.pipeline,quality%4==2) }
     a.quality = quality%4
     for part in a.parts {
         if part.role==1 { part.node.setMaterial(if a.quality==0 { a.look.dry } else { a.look.stone }) }
@@ -169,7 +170,7 @@ pub fn animate(mut app: App, time: f64) {
     for part in app.parts { dress(part,s,t,grasp,app.motion) }
     aim(app.camera,s,app.aspect,app.motion)
     if app.quality == 0 { app.renderer.render(app.scene,app.camera) }
-    else { app.pipeline.render(mut app.renderer) }
+    else { app.pipeline.chain.render(mut app.renderer) }
 }
 pub fn resize(mut app: App, width: f64, height: f64) {
     app.aspect = width/height

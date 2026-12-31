@@ -64,7 +64,7 @@ export async function createEngine(canvas,quality,progress,failure){
   const budget=new PixelBudget()
   const physical=()=> {
     const scale=budget.scale
-    const cap=[920000,1710000,3140000][quality]
+    const cap=[1280*800,1920*1080,2560*1440][quality]
     const resolution=Math.min(devicePixelRatio, Math.sqrt(cap/(innerWidth*innerHeight)), device.limits.maxTextureDimension2D / Math.max(innerWidth,innerHeight))
     return [Math.max(32,Math.round(innerWidth*resolution*scale)), Math.max(32,Math.round(innerHeight*resolution*scale))]
   }
@@ -150,7 +150,7 @@ export async function createEngine(canvas,quality,progress,failure){
     await upload(app,parts,progress)
     parts=null
     // Skip the initial reflective material pass on the low-power preset too.
-    if(quality===0)wasm.new_shift(handle,1,1,0)
+    if(quality!==1)wasm.new_shift(handle,1,1,quality)
     progress('Warming the lamps…',70)
     // Ask the texture loader for its tickets before starting the countdown.
     await draw(performance.now())

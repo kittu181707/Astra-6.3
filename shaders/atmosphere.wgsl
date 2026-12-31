@@ -1,9 +1,13 @@
 fn lcAtmosphere(p: vec3f, eye: vec3f, lamp: vec4f, time: vec4f, clerk: vec4f, stops: vec3f, fault: vec4f) -> vec4f {
     let on = lcPower(p,time);
-    let phase = floor((p.z+3.5)/6.82)+floor((p.x+4.4)/8.9)*5.;
+    let bay = vec2f((p.z+3.5)/6.82,(p.x+4.4)/8.9);
+    let phase = floor(bay.x)+floor(bay.y)*5.;
+    // Fade each lamp's flicker before the edge of its bay. A bare cell border
+    // drew a straight seam across signs and tiles.
+    let border = smoothstep(vec2f(.0),vec2f(.22,.17),.5-abs(fract(bay)-.5));
     let dip = step(0.974,sin(time.x*1.16+phase*3.1))*step(-0.35,cos(time.x*28. + phase));
     let pulse = 0.965 + 0.035*sin(time.x*8.+phase) - .52*dip;
-    let power = on*mix(1.,pulse,time.w);
+    let power = on*mix(1.,pulse,time.w*border.x*border.y);
     let glow = lcBeam(p,lamp,stops);
     let reach = distance(p,eye);
     let ray = (p-eye)/max(reach,0.001);

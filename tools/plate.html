@@ -38,7 +38,9 @@ const source=await marketBytes(raw)
 const words=new Uint32Array(source)
 let off=2
 const {wasm,handle}=app
-const view=new URLSearchParams(location.search).get('view')
+const name=new URLSearchParams(location.search).get('view')||'opening'
+const view=name.replace(/^high-/,'')
+if(name!==view)wasm.still(handle,9)
 if(view==='face')wasm.compose(handle,4.105,2.335,17.65,.105,-.741,42)
 if(view==='clerk')wasm.compose(handle,2.779,1.88,19.37,.004,-.728,49)
 if(view==='aisle')wasm.compose(handle,14.81,1.93,18.12,-.091,.057,62)

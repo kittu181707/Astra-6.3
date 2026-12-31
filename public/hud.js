@@ -16,7 +16,11 @@ export function stock(store){
  ;({goods,zones,props}=store)
  audioLayout(store)
 }
-export function newHud(){
+let whispers=[]
+export function newHud(clerk){
+ // The till prints one fragment at a time. Keep the note in place even if a
+ // grab or an intercom message interrupts another announcement.
+ whispers=['Mara, I was a shopper too. — '+clerk,'I’ve worked here since 1978.','Scan the gold fruit to free me.','Please, Mara. The green lane.']
  lastCount=lastEvent=fade=0
  lastOrder=caption=''
  lastMap=-100
@@ -41,6 +45,8 @@ function receipt(h,items,complete){
  set('tally',bagged.length+' / '+items.length)
  $('list').innerHTML=items.map(i=>product(i,h[36+i])).join('')
  $('paid').hidden=!complete
+ set('imprint',whispers[h[3]])
+ $('imprint').hidden=complete
 }
 // North-up plan. The white chevron is the steering direction and the little
 // cone follows the camera so panning cannot change movement.
@@ -110,7 +116,7 @@ function callout(h){
  const line={
   1:'Move closer to a product',
   2:'Not on your list',
-  4:'Checked out · +8 seconds',
+  4:'List '+(d+1)+' printed · +8s',
   7:'Watch the shelves',
   8:'',
   9:'Boost',
@@ -121,7 +127,7 @@ function callout(h){
  }
  if(m===3){
    const name=d===18?'Golden pineapple':goods[d].name
-   caption=name+'  +'+(h[19]*150+(h[8]>7?75:0))
+   caption=d===18?'Golden pineapple · Get out!':name+'  +'+(h[19]*150+(h[8]>7?75:0))
  }else caption=line[m]||''
  fade=h[2]+(m===10?.81:1.58)
  cue(m,h)

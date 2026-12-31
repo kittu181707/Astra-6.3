@@ -3,7 +3,7 @@ namespace checkout
 pub fn root() {}
 pub struct App {
     scene: three.Object3D, camera: three.Object3D, renderer: three.WebGPURenderer,
-    pipeline: three.RenderPipeline, look: Finish
+    pipeline: Film, look: Finish
 }
 pub fn start(width: f64, height: f64) -> App {
     let renderer = three.WebGPURenderer.new()
@@ -33,13 +33,14 @@ pub fn plate(mut a: App, role: u64, n: u64, elems: u64, instances: u64, data: [f
     let _ = a.scene.add(m)
 }
 pub fn animate(mut app: App, time: f64) {
-    app.pipeline.render(mut app.renderer)
+    app.pipeline.chain.render(mut app.renderer)
 }
 pub fn resize(mut app: App, width: f64, height: f64) {
     app.renderer.setSize(width,height)
 }
 
 pub fn still(mut a:App, study:u32) {
+    if study==9 { setFilm(a.pipeline,true) }
     if study==1 { a.look.ride.setValue(three.Vector4.new(-0.73,0.87,-0.32,0.0)) }
     if study==2 { a.look.haunt.setValue(three.Vector4.new(0.94,0.0,6.54,1.0)) }
     if study==3 { a.look.clock.setValue(three.Vector4.new(1.2,511.0,0.0,1.0)) }

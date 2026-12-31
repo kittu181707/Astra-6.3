@@ -1,6 +1,5 @@
 fn lcCoat(p: vec3f, geom: vec3f, local: vec3f, eye: vec3f, ink: vec4f, art: vec4f, radiance: vec3f, grit: vec4f, shadow: vec4f, fx: vec4f, lamp: vec4f, clerk: vec4f, tick: vec4f) -> vec3f {
     let k = i32(ink.w+0.5);
-    if (k==15 && art.a < 0.39) { discard; }
     let v = normalize(eye-p);
     let bump = grit.rg-.5;
     let slick = k==2 || k==3 || k==4 || k==8 || k==9;
@@ -22,7 +21,11 @@ fn lcCoat(p: vec3f, geom: vec3f, local: vec3f, eye: vec3f, ink: vec4f, art: vec4
     let headlights = vec3f(1.,.51,.188)*fx.y*(.06+max(dot(n,torch),.0))*2.42;
     let reflected = reflect(-v,n);
     let cold = smoothstep(-.07,.39,reflected.y);
-    let bar = exp(-lcRepeat(reflected.x*4.+reflected.z*3.+p.z*.08,1.9)*35.);
+    // Tube reflections. Widen each stripe to the pixel footprint and hold its
+    // energy, otherwise the thin trolley wires break up into white dots.
+    let phase = reflected.x*4.+reflected.z*3.+p.z*.08;
+    let tight = 1./(1.+15.*min(fwidth(phase),1.9));
+    let bar = max(exp(-lcRepeat(phase,1.9)*35.*tight)*tight,.0301*(1.-tight));
     let polish = pow(max(0.,dot(torch,reflected)),26.)*fx.y;
     let gloss = pow(max(0.,dot(moon,reflected)),46.)*flare;
     let inCart = 1.-smoothstep(1.15,1.62,distance(p.xz,lamp.xy));

@@ -56,7 +56,7 @@
       <div class="last"><span>LAST</span><i></i></div>
       <div class="checkout">CHECKOUT</div>
     </div>
-    <p id="hook">Three lists. One trolley. <br><b>Every item kills the lights.</b></p>
+    <p id="hook">Three lists to unlock the doors.<br><b>Lose, and you’re the next Clerk.</b></p>
     <div class="ticket-actions">
       <button class="primary" id="play"><svg class="icon" aria-hidden="true"><use href="#ic-play"/></svg><span id="play-label">Start shift</span><kbd>ENTER</kbd></button>
       <button class="bare order-btn" id="choose"><svg class="icon" aria-hidden="true"><use href="#ic-ticket"/></svg><span>Order <strong class="serial"></strong></span><svg class="icon" aria-hidden="true"><use href="#ic-settings"/></svg></button>
@@ -74,7 +74,7 @@
     <h2>Clocking in</h2>
     <p id="loadline" role="status">Opening the store…</p>
     <progress max="100" value="2" id="progress">2%</progress>
-    <div class="tip" id="tip">Drift through a corner, then release to boost.</div>
+    <div class="tip" id="tip">Midnight. The doors lock behind you. The empty till prints a receipt with your name on it.</div>
   </div>
 </section>
 <div id="hud" class="screen" hidden>
@@ -82,6 +82,7 @@
   <section class="receipt">
     <header><span id="slip"></span><strong id="tally"></strong></header>
     <ol id="list"></ol>
+    <div id="imprint" aria-live="polite"></div>
     <div class="paid" id="paid" hidden><svg class="icon" aria-hidden="true"><use href="#ic-check"/></svg> Take it to checkout</div>
   </section>
   <div id="clock"><div id="time">02:34</div><div id="night">NIGHT 01</div></div>
@@ -111,7 +112,7 @@
 </div>
 <section class="screen" id="intermission" hidden>
   <div class="sheet">
-    <p class="eyebrow"><i></i> Bell’s Market &nbsp; · &nbsp; <span class="serial"></span></p>
+    <p class="eyebrow"><i></i> <span id="stub">Bell’s Market</span> · <span class="serial"></span></p>
     <h2 id="verdict"></h2>
     <p id="conclusion"></p>
     <div id="bill"></div>

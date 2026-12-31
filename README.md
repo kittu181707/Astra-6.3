@@ -2,11 +2,11 @@
 
 [Play the night shift](https://kittu181707.github.io/Astra-6.3/last-checkout/)
 
-Bell’s Market is closed. Three shopping lists keep printing at the last open till. Every item you take shuts off the lights in its department. The Clerk can only catch you in the dark.
+Midnight at Bell’s Market. The doors lock behind Mara and the empty till prints her name. Every item on her three shopping lists cuts the lights in a department. The Clerk can only catch her in the dark. The red notes on the receipts come from somebody who was shopping here in 1978.
 
-Collect each list and cross the green line at the checkout. After the third list you can bank the score or bet it on a run for the golden pineapple with the whole store blacked out.
+Collect each list and cross the green line at checkout. After the third list you can leave alone with your points or try to free the Clerk. Bring the golden pineapple back through the blackout and both timecards punch out for double the score. Fail and the store keeps your payout.
 
-Each UTC day has a new six-digit order. A shared order and night give everyone the same lists in the same store. You can retry immediately, pick a random order, or move on to a harder night. Times and best scores are kept in your browser.
+Each UTC day has a new six-digit order. A shared order and night give everyone the same lists in the same store. You can retry immediately, pick a random order, or move on to a harder night. The end screen can copy a link with your order, night and score to beat. Times, best scores and the Clerk’s fate are kept in your browser for each of your last 256 orders.
 
 ## Controls
 
@@ -19,10 +19,10 @@ Each UTC day has a new six-digit order. A shared order and night give everyone t
 | Drift, release to boost | Shift or right click | B |
 | Flash the Clerk | F | X |
 | Pause | P or Escape | Start |
-| Restart | R | Y |
+| Restart or retry a finished shift | R | Y during a shift |
 | Mute | M | Sound button |
 
-Touch controls appear on smaller screens. Use headphones for directional cues. Settings include a separate Clerk volume control, an intercom switch, softer sudden effects and reduced motion.
+Designed for a desktop browser with WebGPU and hardware acceleration. Use headphones for directional cues. Settings include a separate Clerk volume control, an intercom switch, softer sudden effects and reduced motion.
 
 ## Build
 
@@ -39,7 +39,7 @@ The checked-in scene, textures, fonts and audio are release inputs. Rebuilding t
 
 - `game/sim.blood` owns the order generator, timer, trolley dynamics, grabs, power, pursuit and payout.
 - `game/main.blood`, `mesh.blood` and `look.blood` assemble and animate the scene. `bridge/ports.blood` exposes the WebAssembly entry points.
-- `shaders/` contains the WGSL for the materials, headlamps, fog, floor and grading. Reflections and bloom are disabled on Performance.
+- `shaders/` contains the WGSL for the materials, headlamps, fog, floor and grading. Reflections, bloom and edge smoothing are disabled on Performance. High adds four-sample coverage and contact shadows.
 - `public/soundscape.js` provides stereo positioning, occlusion by fixtures, motor and wheel pitch, room reflections, cue priority and dynamics.
 - `public/store.json` defines departments, fixtures, goods and loose items. `tools/layout.mjs` bakes the pursuit graph. `tools/scenery.mjs` writes the compressed mesh batches and lighting texture.
 - `tools/shopper.py` and `tools/atlas.mjs` are optional source-art utilities. They require the original CC0 assets and artwork, which are separate from the prepared game data. The rider mesh in `art/` and all published textures are already prepared.
@@ -51,6 +51,8 @@ The checked-in scene, textures, fonts and audio are release inputs. Rebuilding t
 The store uses eight height slices of linear RGB lighting and directional information baked from 111 sources. `tools/irradiance.mjs` builds the probe texture alongside the geometry. This lets the cart, shelves, rider, Clerk and wet tiles share area lighting without evaluating a list of lamps on every pixel. The separate moon depth atlas handles the shadows from the arched windows. Each headlamp samples 16 distances to the nearest fixtures. The spotlights, dust and mist share this shadow data. The chase camera uses the same shelf footprints to trace its off-centre boom. Probe lighting scales with local power. The red battery lamps stay on.
 
 `npm run build` and `npm run host` add matching version tags to the module imports, model and image requests. The release check bounds decoded textures and model sections and checks the release tag on the hosted entry point.
+
+Post-processing grades and tone-maps the frame before FXAA, because the dark store has too little contrast in linear light to trigger it. The floor takes five filtered samples of the mirror. Opaque batches draw from the smallest to the largest, so shelves and products hide the building shell before it is shaded. Only the rider material can discard pixels.
 
 The market file uses per-component delta coding with runs of repeated values, then gzip. The packer decodes and compares every value with its source mesh before writing the result. The browser requests the five material maps once, alongside the WebAssembly module and scene, after obtaining a GPU. Sustained slow frames reduce the pixel budget, which rises again when frame times recover.
 

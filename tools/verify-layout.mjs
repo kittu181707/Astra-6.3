@@ -60,6 +60,7 @@ try{
       fit('.loading-ticket')
       mode('hud')
       // Worst-case labels only. These are typographic samples, with no state.
+      text('#imprint','Mara, I was a shopper too. — Ellis')
       text('#slip','LIST 03 / 03');text('#tally','3 / 4')
       $('#list').innerHTML=['Strawberry ice','Laundry powder','Cinnamon stars','Golden pineapple'].map(x=>
         '<li><div class="product"></div><div><b>'+x+'</b><small>09 · Essentials</small><small class="clue">Purple · Carton</small></div></li>').join('')
@@ -85,11 +86,22 @@ try{
       text('#count','')
       $('#notice').classList.remove('broadcast')
       $('#list').innerHTML+=$('#list').innerHTML
+      $('#imprint').hidden=true
       $('#paid').hidden=false
       text('#notice','Cinnamon stars +675')
       text('#prompt','Cross the green line')
       fit(fixed+' #notice')
       $('#paid').hidden=true
+      $('#imprint').hidden=false
+      mode('intermission')
+      text('#stub','One timecard')
+      text('#verdict','Clocked out')
+      text('#conclusion','The doors open. Behind you, Ellis starts another shift. The golden pineapple could set you both free. Challenge won by 42,525 pts.')
+      $('#bill').innerHTML='<div class="total"><span>Banked</span><b>24,250 pts</b></div>'+['Time on the floor','Best chain · Boosts','Night 12 · Lists cleared'].map(x=>'<div class="line"><span>'+x+'</span><b>3 / 3</b></div>').join('')
+      $('#choices').innerHTML='<button class="primary">Night 12</button><button class="secondary">Run again</button><div class="actions"><button class="bare">Challenge a friend</button><button class="bare">Menu</button></div>'
+      await document.fonts.ready
+      fit('.sheet')
+      fit('#stub #verdict #conclusion #bill #choices')
       return [...new Set(issues)]
     })
     if(problems.length)failed.push([width+'×'+height+(coarse?' touch':''),...problems])

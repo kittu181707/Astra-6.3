@@ -85,7 +85,7 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
     // Position overrides in ThreeBlood run after the instance transform.
     // Restrict the local-space deformation to the rider and apparition.
     let rider = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
-    rider.setColorNode(.Some(coat))
+    rider.setColorNode(.Some(tsl.wgslFn(cutoutSource()).call(coat,ink,trim)))
     rider.setPositionNode(.Some(tsl.wgslFn(riderPoseSource()).call(tsl.positionGeometry,ink,clock,ride)))
     let fabric = three.MeshBasicNodeMaterial.new(.{ side: .Some(three.DoubleSide) })
     fabric.setColorNode(.Some(coat))
@@ -101,9 +101,17 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
         let mirror = tsl.reflector(.{ resolutionScale: 0.48, bounces: false })
         mirror.target().rotateX(-std.f64.PI/2.0)
         scene.add(mirror.target())
-        let ripples = tsl.wgslFn(ripplesSource()).call(bump,fp,p,v)
-        mirror.setUvNode(mirror.uvNode().add(ripples))
-        reflection = mirror.rgb()
+        // Wet film bends the image in broad waves. Fine tile grain only softens it.
+        let film = tsl.texture(micro,p.xz().mul(0.322f64)).bias(2.6f64)
+        let base = mirror.uvNode().add(tsl.wgslFn(ripplesSource()).call(film,fp,p,v))
+        let spread = tsl.wgslFn(spreadSource()).call(film,p,v)
+        let near = spread.xy()
+        let far = spread.zw()
+        let cap = tsl.vec3(1.35f64)
+        let core = mirror.sample(base).rgb().min(cap)
+        let inner = mirror.sample(base.add(near)).rgb().min(cap).add(mirror.sample(base.sub(near)).rgb().min(cap))
+        let outer = mirror.sample(base.add(far)).rgb().min(cap).add(mirror.sample(base.sub(far)).rgb().min(cap))
+        reflection = core.mul(0.30f64).add(inner.mul(0.225f64)).add(outer.mul(0.125f64))
     }
     let film = tsl.wgslFn(polishSource(),[common]).callNamed([
         ("p",p),
@@ -157,9 +165,44 @@ priv fn finishes(scene: three.Object3D, reflected: bool) -> Finish {
     Finish { paint, rider, fabric, stone, glass, dry, motes, ribbons, fault, exitLight, beam, clock, ghost, ride, haunt, l0, l1, l2, l3, r0, r1, r2, r3 }
 }
 
-priv fn post(renderer: three.WebGPURenderer, scene: three.Object3D, camera: three.Object3D, clock: tsl.Node) -> three.RenderPipeline {
-    let frame = tsl.pass(scene,camera).getTextureNode("output")
+priv struct Film { chain: three.RenderPipeline, balanced: tsl.Node, high: tsl.Node }
+
+priv fn setFilm(f: Film, high: bool) {
+    f.chain.setOutputNode(if high { f.high } else { f.balanced })
+    f.chain.setNeedsUpdate(true)
+}
+priv fn viewDepth(depth: tsl.Node, uv: tsl.Node) -> tsl.Node {
+    tsl.perspectiveDepthToViewZ(depth.sample(uv).level(0f64),0.075f64,132f64).negate()
+}
+priv fn ambientContact(depth: tsl.Node, center: tsl.Node) -> tsl.Node {
+    // Radius tracks projected size. The two pairs span approximately 7 and
+    // 12 cm in the store, with a small upper bound near the lens.
+    let uv = tsl.screenUV()
+    let size = tsl.screenSize()
+    let radius = tsl.float(0.068f64).div(center).clamp(tsl.float(0.0015f64),tsl.float(0.0095f64)).mul(size.y())
+    let dx = tsl.vec2(radius,tsl.float(0f64)).div(size)
+    let dy = tsl.vec2(0f64,radius).div(size)
+    let ab = dx.add(dy).mul(1.11f64)
+    let cd = dx.sub(dy).mul(1.11f64)
+    let close = tsl.vec4(viewDepth(depth,uv.add(dx)),viewDepth(depth,uv.sub(dx)),viewDepth(depth,uv.add(dy)),viewDepth(depth,uv.sub(dy)))
+    let far = tsl.vec4(viewDepth(depth,uv.add(ab)),viewDepth(depth,uv.sub(ab)),viewDepth(depth,uv.add(cd)),viewDepth(depth,uv.sub(cd)))
+    tsl.wgslFn(contactSource()).call(center,close,far)
+}
+// Grade and tone-map first, then smooth edges in display brightness. In linear
+// light nearly every contrast in the dark store sits below FXAA's threshold.
+priv fn develop(frame: tsl.Node, clock: tsl.Node, contact: tsl.Node) -> tsl.Node {
     let glow = tsl.bloom(frame,tsl.float(0.30f64),tsl.float(0.59f64),tsl.float(0.68f64))
-    let color = tsl.wgslFn(gradeSource()).call(frame,glow.getTextureNode(),tsl.screenUV(),clock)
-    three.RenderPipeline.new(renderer,color)
+    let graded = tsl.wgslFn(gradeSource()).call(frame,glow.getTextureNode(),tsl.screenUV(),clock,contact)
+    tsl.fxaa(tsl.renderOutput(graded,.Some(three.ACESFilmicToneMapping),.Some(three.SRGBColorSpace)))
+}
+priv fn post(renderer: three.WebGPURenderer, scene: three.Object3D, camera: three.Object3D, clock: tsl.Node) -> Film {
+    let plain = tsl.pass(scene,camera)
+    let balanced = develop(plain.getTextureNode("output"),clock,tsl.float(1f64))
+    // Four coverage samples resolve the trolley mesh and shelf lips on High.
+    let fine = tsl.pass(scene,camera,three.PassOptions { samples: .Some(4) })
+    let contact = ambientContact(fine.getTextureNode("depth"),fine.getViewZNode().negate())
+    let high = develop(fine.getTextureNode("output"),clock,contact)
+    let chain = three.RenderPipeline.new(renderer,balanced)
+    chain.setOutputColorTransform(false)
+    Film { chain, balanced, high }
 }
