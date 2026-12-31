@@ -1,9 +1,10 @@
-import { open, featureBits } from './app.js?v=c43f218f9bed'
-import { adapterRecord } from './adapter.js?v=c43f218f9bed'
-import { executor } from './exec.js?v=c43f218f9bed'
-import { assets } from './assets/index.js?v=c43f218f9bed'
-import { marketBytes, lcm } from './market-format.js?v=c43f218f9bed'
-import { prepareMaterials, PixelBudget } from './loading.js?v=c43f218f9bed'
+import { open, featureBits } from './app.js?v=140dee1d0bde'
+import {chooseDevice} from './renderer-choice.js?v=140dee1d0bde'
+import { adapterRecord } from './adapter.js?v=140dee1d0bde'
+import { executor } from './exec.js?v=140dee1d0bde'
+import { assets } from './assets/index.js?v=140dee1d0bde'
+import { marketBytes, lcm } from './market-format.js?v=140dee1d0bde'
+import { prepareMaterials, PixelBudget } from './loading.js?v=140dee1d0bde'
 
 const nextPaint = () => new Promise(resolve => requestAnimationFrame(resolve))
 export async function unpack(raw) {
@@ -24,7 +25,7 @@ export async function unpack(raw) {
 }
 
 async function market(signal){
-  const response=await fetch('./assets/bell.lcm?v=c43f218f9bed',{signal})
+  const response=await fetch('./assets/bell.lcm?v=140dee1d0bde',{signal})
   if(!response.ok)throw Error('Could not download the store')
   return unpack(await response.arrayBuffer())
 }
@@ -49,11 +50,16 @@ async function upload(app,parts,progress){
 }
 
 export async function createEngine(canvas,quality,progress,failure){
-  if(!navigator.gpu)throw Error('WebGPU is unavailable. Try a recent Chrome, Edge or Safari browser with hardware acceleration enabled.')
   progress('Switching on the lights…',5)
-  const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'}) || await navigator.gpu.requestAdapter()
-  if(!adapter)throw Error('WebGPU could not find an adapter. Enable hardware acceleration and reopen this page.')
-  const device=await adapter.requestDevice()
+  const forceGL=new URLSearchParams(location.search).get('renderer')==='webgl'
+  const gpu=await chooseDevice(navigator.gpu,forceGL)
+  if(!gpu){
+    canvas.dataset.renderer='webgl'
+    const {createWebGL}=await import('./webgl.js?v=140dee1d0bde')
+    return createWebGL(canvas,quality,progress,failure,market)
+  }
+  canvas.dataset.renderer='webgpu'
+  const {adapter,device}=gpu
   let disposed=false,problem=null
   const fatal=msg=>{
     if(disposed||problem)return
@@ -169,7 +175,7 @@ export async function createEngine(canvas,quality,progress,failure){
   }catch(error){close();throw error}
   addEventListener('resize',onResize)
   return {
-    close,
+    backend:'WebGPU',close,
     start(code,night,settings){
       budget.reset()
       quality=settings.quality
