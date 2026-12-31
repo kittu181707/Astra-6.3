@@ -3,6 +3,12 @@ import * as T from 'three'
 export async function details(loader) {
   const maps = {}
   const names = [
+    'marble',
+    'tailoring',
+    'quiff',
+    'quiff-n',
+    'portrait',
+    'oxford',
     'bark',
     'bark-n',
     'plane-tree',
@@ -17,7 +23,12 @@ export async function details(loader) {
   await Promise.all(
     names.map(async (name) => {
       const t = await loader.loadAsync('./' + name + '.webp')
-      if (['bark', 'plane-tree', 'arcade'].includes(name)) t.colorSpace = T.SRGBColorSpace
+      if (
+        ['marble', 'portrait', 'tailoring', 'quiff', 'oxford', 'bark', 'plane-tree', 'arcade'].includes(
+          name,
+        )
+      )
+        t.colorSpace = T.SRGBColorSpace
       if (name !== 'plane-tree') t.wrapS = t.wrapT = T.RepeatWrapping
       t.anisotropy = name === 'plane-tree' ? 1 : 4
       if (name.startsWith('bark')) t.repeat.set(1.14, 2.6)
@@ -108,28 +119,46 @@ export function wetStreet(m, maps, mirrorTex, screen, wet) {
       'uniform sampler2D mirrorTex,ageMap; uniform vec2 screen; uniform float wet;\n' +
       s.fragmentShader
         .replace(
+          '#include <map_fragment>',
+          `
+     // The road lies in X/-Z tangent space. Estimate the local parallax
+     // twice from measured height, fading before distant mortar can alias.
+     vec3 towardEye=normalize(vViewPosition)*mat3(viewMatrix);
+     float relief=wet*(1.-smoothstep(5.,16.,length(vViewPosition)));
+     vec2 slope=vec2(towardEye.x,-towardEye.z)*relief*.0062/max(.29,towardEye.y);
+     vec2 uvRoad=vMapUv;
+     if(relief>.01){
+       float stepA=texture2D(roughnessMap,vMapUv).b-.56;
+       float stepB=texture2D(roughnessMap,vMapUv+slope*stepA).b-.56;
+       uvRoad+=slope*mix(stepA,stepB,.62);
+     }
+     diffuseColor*=texture2D(map,uvRoad);`,
+        )
+        .replace(
           '#include <roughnessmap_fragment>',
           `
-     #include <roughnessmap_fragment>
-     vec2 uvRoad=vNormalMapUv;
-     float grit=texture2D(ageMap,uvRoad*1.78).g;
-     float patchiness=texture2D(ageMap,uvRoad*.43+vec2(.41,-.37)).r;
-     float dips=texture2D(roughnessMap,uvRoad*.64+vec2(.35,.6)).g;
-     // Combine shallow depressions at three scales so the puddle edge frays.
-     float bowl=texture2D(ageMap,uvRoad*.92+vec2(.5,.28)).b;
-     float height=.546+1.45*(dips-.873)+.42*(texelRoughness.g-.873)+.46*(patchiness-.57)+.23*(grit-.51)+.55*(bowl-.433);
-     float puddle=1.-smoothstep(.455,.564,height);
+     vec4 texelRoughness=texture2D(roughnessMap,uvRoad);
+     float roughnessFactor;
+     // The blue channel is the measured depth of each stone. Water fills
+     // the worn joints first and only spreads across the tops in low spots.
+     float grit=texture2D(ageMap,uvRoad*.72).g;
+     float pool=texture2D(ageMap,uvRoad*.17+vec2(.21,-.42)).b;
+     float slab=texelRoughness.b;
+     float basin=pool*.83+.17*grit;
+     float puddle=(1.-smoothstep(.396,.523,basin))*(1.-smoothstep(.392,.748,slab+pool*.38-.143));
      float dry=1.-puddle;
-     roughnessFactor=mix(.134,.69,pow(dry,.74));
-     diffuseColor.rgb*=clamp(.95+(grit-.52)*1.63+(patchiness-.56)*.91,.45,1.45)*(.68+.36*dry);
+     roughnessFactor=mix(.12,.172+.271*texelRoughness.g+.176*slab,dry);
+     float faded=texture2D(ageMap,uvRoad*.305-.31).r;
+     diffuseColor.rgb*=mix(vec3(.59,.64,.68),vec3(.95,1.,1.05),dry)
+        *(.45+.55*texelRoughness.r)*clamp(.94+(grit-.52)*.76+(faded-.564)*1.13,.6,1.33);
     `,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `
-     vec3 flatTar=normal;
-     #include <normal_fragment_maps>
-     normal=normalize(mix(flatTar,normal,.052+dry));
+     vec3 measured=texture2D(normalMap,uvRoad).xyz*2.-1.;
+     measured.xy*=normalScale;
+     normal=normalize(mix(normal,normalize(tbn*measured),.047+.953*dry));
     `,
         )
         .replace(
@@ -137,12 +166,16 @@ export function wetStreet(m, maps, mirrorTex, screen, wet) {
           `
      vec2 coords=gl_FragCoord.xy/screen;
      coords.y=1.-coords.y;
-     vec2 ripple=texture2D(normalMap,uvRoad).rg-.5;
+     vec2 ripple=.5*measured.rg;
      coords+=ripple*vec2(.033,.105)*(.055+dry*dry);
      vec3 reflected=texture2D(mirrorTex,clamp(coords,vec2(.002),vec2(.998))).rgb;
      float fres=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.7);
-     float gloss=mix(.024,.32,puddle)+fres*(.056+.40*puddle);
+     float gloss=mix(.014,.32,puddle)+fres*(.042+.473*puddle);
      outgoingLight=mix(outgoingLight,min(vec3(8.),reflected),wet*gloss);
+     vec3 groundAt=cameraPosition-vViewPosition*mat3(viewMatrix);
+     vec2 street=abs(mod(groundAt.xz+32.,64.)-32.);
+     float curb=max(0.,6.-min(street.x,street.y));
+     outgoingLight*=1.-.48*exp(-6.5*curb);
      #include <opaque_fragment>`,
         )
   }

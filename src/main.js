@@ -1,6 +1,8 @@
 import './style.css'
+import { streetMap } from './atlas.js'
 import * as T from 'three'
-import camera from 'lucide-static/icons/video.svg?raw'
+import camera from 'lucide-static/icons/focus.svg?raw'
+import { modes, adaptiveResolution } from './profiles.js'
 import arrow from 'lucide-static/icons/arrow-right.svg?raw'
 import book from 'lucide-static/icons/book-open.svg?raw'
 import cup from 'lucide-static/icons/trophy.svg?raw'
@@ -60,10 +62,40 @@ let mode = 'home',
   cooldown = 0,
   joyX = 0,
   joyY = 0
-let preset = 1,
-  fps = [],
-  low = 0,
-  initializing = false
+let initializing = false
+const adaptive = adaptiveResolution()
+let profile = read('graphics', 0)
+if (!modes[profile]) profile = 0
+function graphics() {
+  const block = document.createElement('section')
+  block.className = 'graphics'
+  block.innerHTML =
+    '<div class="kicker">GRAPHICS</div><div role="group" aria-label="Graphics quality"></div><small></small>'
+  const group = block.querySelector('div[role]')
+  function sync() {
+    for (const [i, b] of [...group.children].entries())
+      b.setAttribute('aria-pressed', String(i === profile))
+    block.querySelector('small').textContent = [
+      'Adjusts resolution as you play.',
+      'Sharper detail and reflections. Requires more GPU power.',
+      'Lighter effects for slower devices.',
+    ][profile]
+  }
+  modes.forEach((name, i) => {
+    const b = document.createElement('button')
+    b.textContent = name
+    b.onclick = () => {
+      profile = i
+      write('graphics', i)
+      adaptive.reset()
+      if (world) world.resize(1, profile)
+      sync()
+    }
+    group.append(b)
+  })
+  sync()
+  return block
+}
 const clock = (n) =>
   String(Math.floor(n / 60)).padStart(2, '0') + '∶' + String(Math.floor(n % 60)).padStart(2, '0')
 const level = ['The informant', 'The vault', 'The getaway', 'The escape']
@@ -87,6 +119,7 @@ function stage(n) {
     n === 3
       ? '<kbd>W S</kbd> Gas / reverse <kbd>A D</kbd> Steer <kbd>Space</kbd> Brake'
       : '<kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Mouse</kbd> Orbit <kbd>V</kbd> View <kbd>E</kbd> Interact'
+  showControls()
   $('camera').hidden = n === 3
   if (n === 3) {
     world.hero.root.visible = false
@@ -130,6 +163,7 @@ function modal(name, kicker, title, content, buttons, close) {
     '</h2>' +
     content +
     (buttons.length ? '<nav></nav>' : '')
+  if (name === 'paused' || name === 'help') $('panel').querySelector('nav').before(graphics())
   if (close) $('panel').querySelector('.close').onclick = close
   for (let [label, fn, kind] of buttons) {
     let b = document.createElement('button')
@@ -149,7 +183,19 @@ function home() {
   document.body.className = ''
   $('best').innerText = best ? cash(best) : '—'
 }
+let controlsFade
+function showControls() {
+  controlsFade?.cancel()
+  const bar = $('controls')
+  if (!touch && bar.animate)
+    controlsFade = bar.animate([{ opacity: 1 }, { opacity: 0 }], {
+      delay: 9500,
+      duration: 560,
+      fill: 'forwards',
+    })
+}
 function resume() {
+  showControls()
   mode = 'play'
   $('shade').hidden = true
   resetKeys()
@@ -204,8 +250,13 @@ $('pause').onclick = pause
 $('start').onclick = start
 $('action').onclick = interact
 let failure,
-  ready = createWorld($('view'))
-    .then((w) => (world = w))
+  ready = createWorld($('view'), (message) => {
+    $('loading').textContent = message
+  })
+    .then((w) => {
+      world = w
+      if (profile) world.resize(1, profile)
+    })
     .catch((e) => {
       failure = e
       console.error(e)
@@ -217,7 +268,9 @@ async function start() {
   sound(280, 0.3)
   $('shade').hidden = true
   $('loading').hidden = false
+  $('start').disabled = $('help').disabled = true
   await ready
+  $('start').disabled = $('help').disabled = false
   initializing = false
   if (failure) {
     $('loading').innerText = 'Unable to load the city. Reload in a WebGL 2 browser.'
@@ -228,7 +281,7 @@ async function start() {
   document.body.className = 'play'
   $('action').hidden = true
   $('speed').textContent = $('message').textContent = ''
-  p = { x: 0, z: 24, yaw: -0.12, pitch: -0.115 }
+  p = { x: 0, z: 24, yaw: -0.178, pitch: -0.081 }
   follow.reset()
   world.hero.reset(p.yaw)
   Object.assign(s, { speed: 0, steer: 0, auto: { ...coupe }, brake: false })
@@ -611,43 +664,9 @@ function update(dt) {
   marker.querySelector('span').innerText =
     (edge && delta < 0 ? '‹ ' : '') + Math.round(distance(p, goal)) + 'm' + (edge && delta > 0 ? ' ›' : '')
   marker.hidden = !$('action').hidden || (s.stage === 2 && s.opened < 1.7)
-  map()
+  map(p, s.stage, goal, job, s.auto)
 }
-const ctx = $('map').getContext('2d')
-function map() {
-  ctx.setTransform(1.9, 0, 0, 1.9, 180, 180)
-  ctx.fillStyle = '#101719'
-  ctx.fillRect(-96, -96, 192, 192)
-  ctx.fillStyle = '#465052'
-  for (let i of [-64, 0, 64]) {
-    ctx.fillRect(i - 8, -96, 16, 192)
-    ctx.fillRect(-96, i - 8, 192, 16)
-  }
-  if (s.stage === 3) {
-    const a = job.block
-    ctx.fillStyle = '#ff6754'
-    ctx.fillRect(a.x - (a.x ? 2 : 10), a.z - (a.z ? 2 : 10), a.x ? 4 : 20, a.z ? 4 : 20)
-  }
-  ctx.save()
-  ctx.translate(goal.x, goal.z)
-  ctx.rotate(Math.PI / 4)
-  ctx.fillStyle = '#ffd06a'
-  ctx.fillRect(-4.5, -4.5, 9, 9)
-  ctx.restore()
-  ctx.translate(p.x, p.z)
-  ctx.rotate(p.yaw)
-  ctx.beginPath()
-  ctx.moveTo(0, -8)
-  ctx.lineTo(-5, 6)
-  ctx.lineTo(0, 4)
-  ctx.lineTo(5, 6)
-  ctx.closePath()
-  ctx.strokeStyle = '#081115'
-  ctx.lineWidth = 2
-  ctx.stroke()
-  ctx.fillStyle = 'white'
-  ctx.fill()
-}
+const map = streetMap($('map'))
 let prev = performance.now()
 function loop(now) {
   requestAnimationFrame(loop)
@@ -668,21 +687,9 @@ function loop(now) {
   if (notification > 0 && (notification -= elapsed) <= 0) $('message').textContent = ''
   update(Math.min(0.075, elapsed))
   world.render()
-  fps.push(elapsed)
-  if (fps.length >= 50) {
-    const avg = 50 / fps.reduce((a, b) => a + b, 0)
-    fps = []
-    const next =
-      avg < 39
-        ? Math.max(0.56, preset - 0.15)
-        : avg > 57 && preset < 1
-          ? Math.min(1, preset + 0.05)
-          : preset
-    if (next < preset || (next > preset && ++low >= 5)) {
-      preset = next
-      world.resize(preset)
-      low = 0
-    }
+  if (profile === 0) {
+    const next = adaptive.observe(elapsed)
+    if (next !== undefined) world.resize(next, profile)
   }
 }
 requestAnimationFrame(loop)

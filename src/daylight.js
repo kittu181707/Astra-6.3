@@ -80,7 +80,7 @@ const composite =
   common +
   `
 uniform sampler2D air;
-uniform float quality;
+uniform float quality, focus;
 float contact(float d,vec2 delta){
   float a=d-eyeDepth(coord+delta),b=d-eyeDepth(coord-delta);
   // Symmetric taps reject smooth slopes on the street and building faces.
@@ -102,25 +102,66 @@ void main(){
  if(quality>.71){
    ao+=contact(d,span*.39)+contact(d,span*vec2(-.39,.39));
  }
- rgb*=1.-.115*ao*(1.-smoothstep(18.,52.,d));
- // Subpixel edge softening. Clamp very bright neighbors before mixing.
- vec3 edges=texture2D(frame,coord+texel*vec2(.6,.6)).rgb+
-            texture2D(frame,coord+texel*vec2(-.6,.6)).rgb+
-            texture2D(frame,coord+texel*vec2(.6,-.6)).rgb+
-            texture2D(frame,coord-texel*vec2(.6,.6)).rgb;
- rgb=mix(rgb,min(edges*.25,rgb+vec3(.32)),.29);
- float veil=1.-exp(-.0068*min(range,156.));
- vec3 skylight=mix(vec3(.166,.207,.269),vec3(.56,.393,.228),pow(sunward,4.));
- rgb=mix(rgb,skylight,veil*.66*(1.-smoothstep(360.,500.,d)));
- float forwardLobe=.042+.16*pow(sunward,5.)+.78*pow(sunward,29.);
- rgb+=vec3(1.,.644,.309)*forwardLobe*haze.a*min(1.,range*.149);
- rgb+=haze.rgb*vec3(.166,.139,.119);
+ // Derive an edge tangent from the same four diagonals used for sharpening.
+ // Compress luminance for the decision only. A bright window cannot drown
+ // out dark trim, and there is no extra buffer or full-screen pass.
+ vec2 stepUV=texel*.63;
+ vec3 nw=texture2D(frame,coord+vec2(-stepUV.x, stepUV.y)).rgb;
+ vec3 ne=texture2D(frame,coord+stepUV).rgb;
+ vec3 sw=texture2D(frame,coord-stepUV).rgb;
+ vec3 se=texture2D(frame,coord+vec2( stepUV.x,-stepUV.y)).rgb;
+ vec3 neighborhood=(nw+ne+sw+se)*.25;
+ vec4 gray=vec4(luma(nw),luma(ne),luma(sw),luma(se));
+ gray=gray/(.32+gray);
+ float center=luma(rgb)/(.32+luma(rgb));
+ float low=min(center,min(min(gray.x,gray.y),min(gray.z,gray.w)));
+ float high=max(center,max(max(gray.x,gray.y),max(gray.z,gray.w)));
+ float spanY=high-low;
+ float contrast=abs(center-dot(gray,vec4(.25)));
+ vec3 detail=rgb+.15*clamp(rgb-neighborhood,vec3(-.13),vec3(.13));
+ float weight=.49*smoothstep(.028,.174,contrast);
+ if(quality>.71&&spanY>max(.047,high*.111)){
+    vec2 axis=vec2(gray.z+gray.w-gray.x-gray.y,gray.y+gray.w-gray.x-gray.z);
+    float magnitude=max(abs(axis.x),abs(axis.y));
+    vec2 along=texel*axis/max(.045,magnitude);
+    vec3 nearEdge=.5*(texture2D(frame,coord+along*.51).rgb+
+                      texture2D(frame,coord-along*.51).rgb);
+    vec3 farEdge=.5*(texture2D(frame,coord+along*1.46).rgb+
+                     texture2D(frame,coord-along*1.46).rgb);
+    float checkY=luma(farEdge)/(.32+luma(farEdge));
+    vec3 tangent=(checkY<low||checkY>high)?nearEdge:mix(nearEdge,farEdge,.37);
+    float edge=smoothstep(.026,.105,magnitude);
+    neighborhood=mix(neighborhood,tangent,.82*edge);
+    weight=max(weight,edge*.712*smoothstep(.051,.239,spanY));
+ }
+ rgb=max(vec3(0.),mix(detail,min(neighborhood,rgb+vec3(.33)),weight));
+ // Preserve occlusion through the filter, particularly around shoes and wheels.
+ rgb*=1.-.125*ao*(1.-smoothstep(18.,52.,d));
+ // Only rack focus for the brief close view of the handle and gold.
+ if(focus>.01&&quality>.71){
+    float coc=focus*smoothstep(.12,.72,abs(1.-3.05/max(.05,d)))*min(5.,.003/texel.y);
+    if(coc>.42){
+      vec3 total=rgb;
+      for(int i=0;i<8;i++){
+        float angle=float(i)*2.39996;
+        vec2 delta=vec2(cos(angle),sin(angle))*texel*coc*sqrt((float(i)+.5)/8.);
+        total+=texture2D(frame,coord+delta).rgb;
+      }
+      rgb=total/9.;
+    }
+ }
+ float veil=1.-exp(-.0042*min(range,156.));
+ vec3 skylight=mix(vec3(.278,.367,.457),vec3(.68,.664,.612),pow(sunward,4.));
+ rgb=mix(rgb,skylight,veil*.44*(1.-smoothstep(360.,500.,d)));
+ float forwardLobe=.011+.04*pow(sunward,5.)+.26*pow(sunward,29.);
+ rgb+=vec3(1.,.833,.668)*forwardLobe*haze.a*min(1.,range*.149);
+ rgb+=haze.rgb*vec3(.051,.05,.046);
  // A soft optical falloff and a cooler toe, keeping the sunlit stone warm.
  vec2 xy=coord*2.-1.;
- rgb*=1.-.18*smoothstep(.23,1.73,dot(xy,xy));
+ rgb*=1.-.26*smoothstep(.23,1.73,dot(xy,xy));
  float value=luma(rgb);
- rgb=mix(vec3(value),rgb,.94);
- rgb*=mix(vec3(.90,.992,1.125),vec3(1.036,1.,.951),smoothstep(.02,.42,value));
+ rgb=mix(vec3(value),rgb,1.035);
+ rgb*=mix(vec3(.98,1.,1.045),vec3(1.014,1.,.99),smoothstep(.02,.42,value));
  gl_FragColor=vec4(max(rgb,vec3(0.)),1.);
  #include <tonemapping_fragment>
  gl_FragColor.rgb=gl_FragColor.rgb*.988+vec3(.0035,.004,.006);
@@ -141,6 +182,7 @@ export function daylight(renderer, camera, sun) {
     frame: wrap(colour.texture),
     sceneZ: wrap(depthTexture),
     quality: wrap(1),
+    focus: wrap(0),
     threshold: wrap(hdr ? 1.02 : 0.67),
     texel: wrap(new T.Vector2()),
     spacing: wrap(new T.Vector2()),
@@ -181,7 +223,8 @@ export function daylight(renderer, camera, sun) {
     uniforms.spacing.value.set(1 / x, 1 / y)
     uniforms.quality.value = quality
   }
-  function draw(scene) {
+  function draw(scene, focus = 0) {
+    uniforms.focus.value = focus
     renderer.setRenderTarget(colour)
     renderer.render(scene, camera)
     const map = sun.shadow.map?.depthTexture

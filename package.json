@@ -1,6 +1,6 @@
 {
   "name": "rue-dor",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A third-person browser heist through the streets of Paris.",
   "scripts": {
     "test": "node --test tests/*.test.js",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "check": "node tests/run.mjs",
     "check:touch": "node tests/touch.mjs",
-    "check:materials": "node tests/materials.mjs"
+    "check:materials": "node tests/materials.mjs",
+    "check:assets": "node tests/assets.mjs"
   },
   "repository": {
     "type": "git",

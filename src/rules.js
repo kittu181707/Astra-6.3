@@ -4,7 +4,7 @@ export const shops = [
   { x: 14, z: -37.5, name: 'Galerie Lumière' },
   { x: -14, z: 48.5, name: 'Maison Bellac' },
 ]
-export const cafe = { x: -8, z: 14, name: 'Café Marais' }
+export const cafe = { x: -8.31, z: 12.85, name: 'Café Marais' }
 export const coupe = { x: 4, z: 18, yaw: 0 }
 export const exits = [
   { x: 0, z: -84, name: 'Pont d’Iéna' },

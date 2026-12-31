@@ -1,13 +1,22 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { staticBatches } from './sectors.js'
+import { resolution } from './profiles.js'
+import { architecture } from './avenue.js'
 import { daylight } from './daylight.js'
 import { details, weather, wetStreet } from './surfaces.js'
 import { makeTrees } from './canopy.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { vaultArt } from './vault.js'
+import { terrace } from './terrace.js'
 import { furnish } from './street.js'
-import { walkingShadow } from './shadow.js'
-import { createThief, pedestrians } from './thief.js'
+import { movingShadows } from './shadow.js'
+import { boulevardAir } from './air.js'
+import { motion } from './motion.js'
+import { createThief } from './thief.js'
+import { pedestrians, cityWardrobe } from './passersby.js'
+import { escapeRoutes } from './getaway.js'
 import { grandTourer } from './car.js'
 import { shops, coupe } from './rules.js'
 const PI = Math.PI
@@ -40,8 +49,8 @@ function halo() {
     c.fillRect(0, 0, 128, 128)
   })
 }
-export async function createWorld(canvas) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+export async function createWorld(canvas, progress = () => {}) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.01
   renderer.shadowMap.enabled = true
@@ -51,42 +60,48 @@ export async function createWorld(canvas) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(68, 1, 0.055, 610)
   camera.rotation.order = 'YXZ'
-  const tex = new T.TextureLoader()
+  const manager = new T.LoadingManager()
+  manager.onProgress = (_, loaded, total) =>
+    progress(loaded === total ? 'Building the boulevard…' : 'Loading Paris · ' + loaded + ' / ' + total)
+  const tex = new T.TextureLoader(manager)
   const names = [
     'paris',
     'shops',
-    ...['worn_asphalt', 'concrete_pavement'].flatMap((a) =>
-      ['Diffuse', 'nor_gl', 'Rough'].map((b) => a + '_' + b),
-    ),
+    'granite',
+    'granite-n',
+    'granite-orm',
+    ...['concrete_pavement'].flatMap((a) => ['Diffuse', 'nor_gl', 'Rough'].map((b) => a + '_' + b)),
   ]
-  const [maps, portrait, sky, ...textures] = await Promise.all([
+  const [maps, crowd, tailoring, tracks, sky, ...textures] = await Promise.all([
     details(tex),
-    new T.FileLoader().setResponseType('arraybuffer').loadAsync('./portrait.bin'),
-    new HDRLoader().loadAsync('./qwantani_sunset_puresky_hdri.hdr'),
+    cityWardrobe(tex),
+    new T.FileLoader(manager).setResponseType('arraybuffer').loadAsync('./tailor.bin'),
+    new T.FileLoader(manager).setResponseType('arraybuffer').loadAsync('./stride.bin'),
+    new HDRLoader(manager).loadAsync('./clouds.hdr'),
     ...names.map((n) => tex.loadAsync('./' + n + '.webp')),
     tex.loadAsync('./safe.webp'),
   ])
   textures.forEach((t, i) => {
     t.anisotropy = 4
-    if (i < 2 || i === 8 || names[i].endsWith('Diffuse')) t.colorSpace = T.SRGBColorSpace
+    if (i <= 2 || i === 8 || names[i].endsWith('Diffuse')) t.colorSpace = T.SRGBColorSpace
     t.wrapS = t.wrapT = T.RepeatWrapping
   })
   sky.mapping = T.EquirectangularReflectionMapping
   scene.background = scene.environment = sky
-  scene.backgroundRotation.set(0.219, 2.354, 0)
+  scene.backgroundRotation.set(0, -0.46, 0)
   scene.environmentRotation.copy(scene.backgroundRotation)
-  scene.backgroundIntensity = 0.44
-  scene.environmentIntensity = 0.184
-  scene.fog = new T.FogExp2(0xab9787, 0.00295)
-  scene.add(new T.HemisphereLight(0xb7cdee, 0x927b70, 0.375))
-  const sun = new T.DirectionalLight(0xffcd8f, 6.85)
-  sun.position.set(-22, 46, -135)
+  scene.backgroundIntensity = 0.94
+  scene.environmentIntensity = 0.36
+  scene.fog = new T.FogExp2(0x9eafbe, 0.00233)
+  scene.add(new T.HemisphereLight(0xd2e6ff, 0xc9b6a5, 1.27))
+  const sun = new T.DirectionalLight(0xffe3ba, 4.71)
+  sun.position.set(53, 121, 94.65)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { left: -74, right: 74, bottom: -41, top: 48, near: 0.2, far: 290 })
+  Object.assign(sun.shadow.camera, { left: -74, right: 74, bottom: -73, top: 84, near: 0.2, far: 290 })
   sun.shadow.normalBias = 0.035
   sun.shadow.bias = -0.00018
-  sun.shadow.radius = 1.48
+  sun.shadow.radius = 1.16
   scene.add(sun)
   const lens = daylight(renderer, camera, sun)
   const basic = (p) => new T.MeshBasicMaterial(p),
@@ -97,7 +112,7 @@ export async function createWorld(canvas) {
   const stone = weather(mat({ roughness: 0.78 }), maps, 0.94),
     iron = mat({ roughness: 0.33, metalness: 0.48 })
   const facade = weather(mat({ map: textures[0], roughness: 0.8 }), maps, 0.68, 'facade')
-  const glow = basic({ color: new T.Color(0xffd88d).multiplyScalar(4.1), toneMapped: false })
+  const glow = basic({ color: new T.Color(0xffd88d).multiplyScalar(2.31), toneMapped: false })
   const shopsMat = [0, 1, 2, 3, 4, 5].map((index) => {
     const i = index % 3
     let map = (index < 3 ? textures[1] : maps.arcade).clone()
@@ -109,7 +124,7 @@ export async function createWorld(canvas) {
         map,
         emissiveMap: map,
         emissive: 0xffcf96,
-        emissiveIntensity: 0.41,
+        emissiveIntensity: 0.21,
         roughness: 0.48,
         envMapIntensity: 0.09,
       }),
@@ -129,7 +144,7 @@ export async function createWorld(canvas) {
     map: radial,
     color: 0xff9f43,
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.205,
     depthWrite: false,
     blending: T.AdditiveBlending,
     side: T.DoubleSide,
@@ -153,17 +168,10 @@ export async function createWorld(canvas) {
     let p = a.clone().lerp(b, 0.5)
     add(cube, m, p.x, p.y, p.z, r, dv.length(), r, c, o.rotation.y, o.rotation.x, o.rotation.z)
   }
+  const batches = staticBatches(scene)
   const batch = () => {
-    for (let { g, m, list } of sets.values()) {
-      const obj = new T.InstancedMesh(g, m, list.length)
-      list.forEach(([a, c], i) => {
-        obj.setMatrixAt(i, a)
-        obj.setColorAt(i, new T.Color(c))
-      })
-      obj.castShadow = !m.isMeshBasicMaterial && !m.transparent && m !== facade && m !== paving
-      obj.receiveShadow = !m.isMeshBasicMaterial
-      scene.add(obj)
-    }
+    for (let { g, m, list } of sets.values())
+      batches.register(g, m, list, !m.isMeshBasicMaterial && !m.transparent && m !== facade && m !== paving)
     sets.clear()
   }
   function surface(i, repeat, color, roughness) {
@@ -179,7 +187,8 @@ export async function createWorld(canvas) {
   }
   const paving = weather(surface(5, 11, 0x908e89, 0.78), maps, 0.75, 'pavement')
   const roadPaint = weather(mat({ roughness: 0.81 }), maps, 0.9, 'paint')
-  const asphalt = surface(2, 43, 0x999da5, 0.72)
+  const asphalt = surface(2, 146, 0x999f9f, 0.72)
+  asphalt.normalScale.set(0.91, 0.91)
   const road = new T.Mesh(new T.PlaneGeometry(310, 310), asphalt)
   road.rotation.x = -PI / 2
   road.receiveShadow = true
@@ -209,17 +218,22 @@ export async function createWorld(canvas) {
     map: textures[8],
     emissiveMap: textures[8],
     emissive: 0xffedc2,
-    emissiveIntensity: 0.57,
-    roughness: 0.48,
+    emissiveIntensity: 0.285,
+    roughness: 0.52,
+    bumpMap: textures[8],
+    bumpScale: 0.003,
+    metalness: 0.23,
   })
   const lampInside = new T.PointLight(0xffce8d, 10, 6, 1.5)
   scene.add(lampInside)
+  const interior = vaultArt({ add, plane, pole, stone, iron, picture, glow, steel, maps })
   function vault(x, z, a, s) {
     const sx = Math.sin(a),
       sz = Math.cos(a)
     function part(u, y, f, w, h, d, c, m) {
       box(x + u * sz + sx * f, y, z - u * sx + sz * f, w, h, d, c, m, a)
     }
+    interior.room(part, x, z, a)
     part(0, 2, -6.1, 11, 4.2, 0.3, 0x34291e)
     part(0, 0.16, -3, 11, 0.09, 6, 0x614132)
     part(0, 3.94, -2.9, 11, 0.2, 6, 0x3d2b20)
@@ -278,12 +292,7 @@ export async function createWorld(canvas) {
     face.position.set(0.99, 0, 0.081)
     door.add(slab, face)
     scene.add(door)
-    for (let k of [-1, 0, 1]) {
-      const bolt = new T.Mesh(new T.CylinderGeometry(0.077, 0.077, 1.86, 16), gold)
-      bolt.rotation.z = Math.PI / 2
-      bolt.position.set(1.1, k * 0.65, -0.135)
-      door.add(bolt)
-    }
+    const lever = interior.equip(door)
     const bars = new T.InstancedMesh(ingot, gold, 18)
     let n = 0
     for (let j = 0; j < 2; j++)
@@ -297,8 +306,8 @@ export async function createWorld(canvas) {
           bars.setMatrixAt(n++, o.matrix)
         }
     scene.add(bars)
-    vaults.push({ door, bars, a, s })
-    part(0, 3.76, -3, 2, 0.04, 0.55, 0xffffff, glow)
+    vaults.push({ door, bars, lever, a, s })
+    part(0, 3.699, -3, 2, 0.04, 0.55, 0xffe1ae, glow)
   }
   const trim = new RoundedBoxGeometry(1, 1, 1, 1, 0.048)
   const blossoms = new T.IcosahedronGeometry(1, 0)
@@ -308,19 +317,21 @@ export async function createWorld(canvas) {
     side: T.DoubleSide,
   })
   const glass = new T.MeshStandardMaterial({
-    color: 0x3e4e52,
+    color: 0x6f7f89,
     metalness: 0.68,
     roughness: 0.15,
     transparent: true,
-    opacity: 0.15,
+    opacity: 0.235,
     depthWrite: false,
     envMapIntensity: 1.72,
   })
+  const avenue = architecture({ add, box, beam, plane, pole, stone, iron, glass, picture, rand })
   function building(bx, bz) {
     add(plane, paving, bx, 0.13, bz, 52, 52, 1, 0xffffff, 0, -PI / 2)
     box(bx, 0.025, bz, 52, 0.2, 52, 0x908980)
     box(bx, 2, bz, 31, 4, 31, ink)
-    let h = 13.6 + rand() * 2
+    const h = 12.15 + rand() * 3.55 + (bx === 32 && bz === -32 ? 0.51 : 0)
+    avenue.skyline(bx, bz, h)
     box(bx, 4.22 + h / 2, bz, 43.94, h, 43.94, cream)
     box(bx, h + 5.6, bz, 42.6, 3, 42.6, 0x373739)
     for (let a of [0, PI / 2, PI, -PI / 2]) {
@@ -340,7 +351,11 @@ export async function createWorld(canvas) {
         )
         const cafe = Math.abs(x + 10) < 0.1 && Math.abs(z - 15.5) < 0.2
         const block = Math.round((bx + bz * 3) / 64)
-        const k = cafe ? 0 : 1 + ((i + Math.abs(block * 3) + Math.round((2 * a) / PI) + 6) % 5)
+        const k = cafe
+          ? 0
+          : x === 10 && Math.abs(z - 15.5) < 0.1
+            ? 5
+            : 1 + ((i + Math.abs(block * 3) + Math.round((2 * a) / PI) + 6) % 5)
         const close = Math.abs(x) < 55 && Math.abs(z) < 55
         const detail = (lateral, f, y, w, hh, d, col, m = stone, g = cube) =>
           add(g, m, x + sx * f + sz * lateral, y, z + sz * f - sx * lateral, w, hh, d, col, a)
@@ -384,7 +399,7 @@ export async function createWorld(canvas) {
             face(1.76, 2.96, 10.75, 0.022, 0.018, brass)
           }
         }
-        let tint = [0xffffff, 0xf9e4c3, 0xede2d9, 0xead5c2][Math.floor(rand() * 4)]
+        const tint = [0xffe5c8, 0xebded3, 0xd7dbdc, 0xf0c4ac, 0xdcc4a4, 0xfff7ec][k]
         add(plane, facade, x, 4.2 + h / 2, z, 11, h, 1, tint, a)
         for (let y of [4.17, 4.23 + h * 0.5, 4.22 + h]) {
           face(0, y, 11, 0.18, 0.87, cream)
@@ -412,6 +427,7 @@ export async function createWorld(canvas) {
             for (let h of [0.26, 0.55, 3.72, 3.885])
               detail(side * 5.395, 0.074, h, 0.365, 0.109, 0.456, cream)
           }
+          avenue.bay({ k, h, detail, face, x, z })
           // Cast-iron balcony flower boxes break the repeated stone courses.
           if (cafe || rand() > 0.49) {
             const offset = cafe ? -2.44 : rand() * 6 - 3
@@ -463,61 +479,79 @@ export async function createWorld(canvas) {
   }
   for (let x of [-96, -32, 32, 96]) for (let z of [-96, -32, 32, 96]) building(x, z)
 
-  // Iron lattice landmark at the far end of the boulevard.
-  function tower() {
-    const center = -319
-    const rows = [
-      [0, 30, 8],
-      [13, 24, 7],
-      [26, 18, 6],
-      [43, 12, 5],
-      [54, 9, 4],
-      [80, 5, 2.9],
-      [112, 2.85, 1.77],
-      [134, 2, 1.18],
-    ]
-    const point = (i, s, u, a, b) =>
-      v(
-        s * (rows[i][1] + (a * rows[i][2]) / 2),
-        rows[i][0],
-        center + u * (rows[i][1] + (b * rows[i][2]) / 2),
-      )
-    for (let s of [-1, 1])
-      for (let u of [-1, 1]) {
-        for (let i = 1; i < rows.length; i++)
-          for (let a of [-1, 1])
-            for (let b of [-1, 1]) {
-              let l = point(i - 1, s, u, a, b),
-                h = point(i, s, u, a, b)
-              beam(l, h, i > 4 ? 0.45 : 1.02, 0x43322b)
-              for (let j = 0; j < 4; j++) {
-                let a1 = j / 4,
-                  b1 = a1 + 0.25,
-                  side1 = point(i - 1, s, u, -a, b),
-                  side2 = point(i, s, u, -a, b)
-                beam(l.clone().lerp(h, a1), side1.lerp(side2, b1), 0.32, 0x35251c)
-              }
-            }
+  // Tapered iron lattice. Keep the observation deck and antenna inside
+  // the opening camera's vertical field, even on a wide desktop display.
+  const landmarkZ = -319
+  const frames = [
+    [0, 21.8, 8.1],
+    [8, 18.9, 6.6],
+    [14.6, 16.52, 5.75],
+    [20.7, 14.39, 5.23],
+    [23.6, 13.37, 4.9],
+    [33.8, 9.23, 4.05],
+    [42.0, 6.97, 3.58],
+    [50, 5.83, 3.39],
+    [63, 4.19, 3.02],
+    [78, 3, 2.58],
+    [96, 1.94, 2.18],
+    [105, 1.58, 1.97],
+  ]
+  // Only the four outward faces of each leg need diagonal braces.
+  for (const sign of [-1, 1])
+    for (const side of [-1, 1]) {
+      const node = (i, a, b) => {
+        const [y, r, w] = frames[i]
+        return v(sign * (r + (a * w) / 2), y, landmarkZ + side * (r + (b * w) / 2))
       }
-    for (let [h, w] of [
-      [27, 49],
-      [54, 29],
-      [132, 9],
-    ])
-      box(0, h, center, w, 2, w, 0x49352a)
-    for (let k = 0; k < 17; k++) {
-      let t = (k / 17) * PI,
-        t2 = t + PI / 17
-      beam(
-        v(22 * Math.cos(t), 4 + 21 * Math.sin(t), center + 22),
-        v(22 * Math.cos(t2), 4 + 21 * Math.sin(t2), center + 22),
-        1.4,
-        0x49352a,
-      )
+      for (let i = 1; i < frames.length; i++) {
+        const n = i > 7 ? 5 : 3
+        for (const a of [-1, 1])
+          for (const b of [-1, 1]) {
+            const p = node(i - 1, a, b),
+              q = node(i, a, b)
+            beam(p, q, i > 6 ? 0.47 : 0.81, 0x453833)
+            const alt = node(i - 1, -a, b),
+              end = node(i, -a, b)
+            for (let j = 0; j < n; j++) {
+              const low = p.clone().lerp(q, j / n),
+                high = alt.clone().lerp(end, (j + 1) / n)
+              beam(low, high, 0.235, 0x3c3331)
+              if (b === 1 && a === 1) beam(low, alt.clone().lerp(end, j / n), 0.26, 0x50413c)
+            }
+          }
+      }
     }
-    box(0, 139, center, 1.5, 14, 1.5, 0x4e3e34)
+  for (const [h, w] of [
+    [20.78, 36.2],
+    [41.85, 19.84],
+    [104.85, 7.53],
+  ]) {
+    for (const [level, ratio, depth, tint] of [
+      [-0.67, 0.968, 0.68, 0x3d3735],
+      [0.07, 1, 0.74, 0x514640],
+      [0.79, 0.962, 0.49, 0x382e2d],
+    ]) {
+      box(0, h + level, landmarkZ, w * ratio, depth, w * ratio, tint, iron)
+    }
+    for (let i = -4; i <= 4; i++)
+      box(i * w * 0.102, h + 1.57, landmarkZ + w * 0.433, w * 0.081, 1.16, 0.63, 0x5e5951, iron)
   }
-  tower()
+  for (const sign of [-1, 1]) {
+    const path = (a) =>
+      v(15.13 * Math.cos(a), 4.4 + 14.95 * Math.sin(a), landmarkZ + sign * (15.3 - 0.76 * Math.sin(a)))
+    for (let k = 0; k < 24; k++) {
+      const p = path((k * PI) / 24)
+      beam(p, path(((k + 1) * PI) / 24), 0.91, 0x42322b)
+      if (k > 4 && k < 20) beam(p, v(p.x, 19.98, p.z), 0.184, 0x513828)
+    }
+  }
+  for (const [y, sz, h] of [
+    [106.64, 4.56, 2.72],
+    [108.6, 3.22, 1.29],
+    [111.48, 1.16, 5.4],
+    [116.53, 0.55, 6.23],
+  ])
+    box(0, y, landmarkZ, sz, h, sz, 0x4b403b, iron)
   const wind = { value: 0 }
   const tree = makeTrees({ maps, wind, add, plane, shadow, rand, streetFurniture })
   const finial = new T.SphereGeometry(1, 10, 6)
@@ -575,7 +609,7 @@ export async function createWorld(canvas) {
       const place = (x, z, fn) => (a ? fn(z, j + x) : fn(j + x, z))
       for (let i = -100; i < 104; i += 4) {
         if (Math.abs(i % 64) < 11 || Math.abs(i % 64) > 53) continue
-        place(0, i, (x, z) => box(x, 0.004, z, 0.105, 0.008, 1.7, 0xc7bb9c, roadPaint, a))
+        place(0, i, (x, z) => box(x, 0.004, z, 0.105, 0.008, 1.7, 0xa29678, roadPaint, a))
       }
       for (let s of [-1, 1])
         for (let i of [-64, 0, 64]) {
@@ -584,26 +618,38 @@ export async function createWorld(canvas) {
           for (let side of [-1, 1]) {
             place(side * 6.54, i + s * 10.93, lamp)
             place(side * 7.16, i + s * 20, tree)
-            place(side * 6.56, i + s * 32, lamp)
+            if (s > 0) place(side * 6.56, i + s * 32, lamp)
           }
         }
     }
-  // Terrace and the informant's envelope.
-  for (let z of [12.8, 15.8, 18]) {
-    add(pole, iron, -8.4, 0.56, z, 0.042, 0.84, 0.042, ink)
-    add(pole, iron, -8.4, 0.2, z, 0.25, 0.078, 0.25, ink)
-    add(pole, stone, -8.4, 0.98, z, 0.484, 0.07, 0.484, cream)
-    for (let s of [-1, 1]) {
-      add(pole, stone, -8.35, 0.57, z + s * 0.7, 0.24, 0.065, 0.24, 0xc18545)
-      for (let t of [-1, 1])
-        beam(v(-8.35 + t * 0.153, 0.14, z + s * 0.84), v(-8.35 + t * 0.153, 0.95, z + s * 0.94), 0.034, ink)
-      for (let t of [-1, 1])
-        beam(v(-8.35 + t * 0.153, 0.14, z + s * 0.51), v(-8.35 + t * 0.153, 0.57, z + s * 0.61), 0.034, ink)
-      add(plane, shadow, -8.36, 0.149, z + s * 0.7, 1.3, 1.3, 1, 0xffffff, 0, -PI / 2)
-      box(-8.35, 0.89, z + s * 0.94, 0.34, 0.22, 0.043, 0x955431)
-    }
-  }
-  box(-8.39, 1.026, 12.8, 0.28, 0.02, 0.21, 0xffedbb, stone, 0.3)
+  for (const [x, z] of [
+    [6.73, 28.2],
+    [-6.73, 36.9],
+    [6.97, -27.8],
+    [-6.8, -35],
+    [-6.72, 46.5],
+    [6.72, -49.8],
+    [-6.71, 7.36],
+    [6.72, -7.24],
+  ])
+    tree(x, z)
+  const tip = terrace({
+    scene,
+    box,
+    beam,
+    add,
+    plane,
+    pole,
+    iron,
+    stone,
+    shadow,
+    glow,
+    wind,
+    rand,
+    picture,
+    streetFurniture,
+    maps,
+  })
   furnish({
     box,
     beam,
@@ -645,29 +691,34 @@ export async function createWorld(canvas) {
   // The sky supplies ambient light. Polished surfaces should also reflect the
   // windows, trees and opposite side of the road. Build one local light probe
   // from the static street, before any moving objects are added.
+  progress('Lighting the street…')
+  await new Promise((resolve) => requestAnimationFrame(resolve))
   const probe = new T.WebGLCubeRenderTarget(128, { type: target.texture.type })
   const probeCamera = new T.CubeCamera(0.25, 92, probe)
   probeCamera.position.set(coupe.x * 0.4, 1.82, coupe.z - 1)
-  const baseRoad = new T.MeshBasicMaterial({ map: textures[2], color: 0x75797d })
+  const baseRoad = new T.MeshBasicMaterial({ map: textures[2], color: 0x919296 })
   road.material = baseRoad
   probeCamera.update(renderer, scene)
   road.material = asphalt
   baseRoad.dispose()
   glass.envMap = iron.envMap = asphalt.envMap = probe.texture
   glass.needsUpdate = iron.needsUpdate = true
-  const hero = createThief(portrait, maps)
+  const animate = motion(tracks)
+  const hero = createThief(tailoring, maps, animate)
   scene.add(hero.root)
-  const wander = pedestrians(scene, portrait, shadow)
-  const cast = walkingShadow(scene, renderer, hero.root, sun)
+  const wander = pedestrians(scene, crowd, shadow, animate)
+  const cast = movingShadows(scene, renderer, sun)
   const contact = new T.Mesh(plane, shadow)
   contact.rotation.x = -PI / 2
   contact.scale.set(1.31, 1.03, 1)
   scene.add(contact)
   const car = grandTourer()
   car.root.traverse((part) => {
+    if (part.isMesh) part.layers.enable(2)
     if (part.material?.metalness > 0.38) part.material.envMap = probe.texture
   })
   scene.add(car.root)
+  const air = boulevardAir(scene, car.root, wind, screen, rand)
   const shade = new T.Mesh(plane, shadow)
   shade.scale.set(4.2, 8.6, 1)
   shade.rotation.x = -PI / 2
@@ -678,27 +729,24 @@ export async function createWorld(canvas) {
   bottom.scale.set(3.9, 7.8, 1)
   bottom.position.y = 0.021
   car.root.add(bottom)
-  const traffic = []
-  for (let i = 0; i < 4; i++) {
-    const r = new T.Group()
-    for (let part of car.body.children) {
-      let mesh = new T.Mesh(part.geometry, part.material)
-      if (part.material.color.getHex() === 0x154138) {
-        mesh.material = part.material.clone()
-        mesh.material.color.set([0x63372a, 0x334660, 0x665744, 0xbcae9a][i])
-      }
-      r.add(mesh)
+  const traffic = Array.from({ length: 4 }, () => new T.Object3D())
+  const template = grandTourer(0xffffff, false)
+  const fleet = template.body.children.map(({ geometry, material }) => {
+    if (material.metalness > 0.38) material.envMap = probe.texture
+    const m = new T.InstancedMesh(geometry, material, traffic.length)
+    m.receiveShadow = true
+    m.frustumCulled = false
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    if (material.isMeshPhysicalMaterial) {
+      for (const [i, tint] of [0x63372a, 0x334660, 0x665744, 0xbcae9a].entries())
+        m.setColorAt(i, new T.Color(tint))
     }
-    for (let hub of car.wheels) {
-      const w = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, 0.23, 14), iron)
-      w.position.copy(hub.position)
-      w.rotation.z = PI / 2
-      r.add(w)
-    }
-    r.add(shade.clone())
-    scene.add(r)
-    traffic.push(r)
-  }
+    scene.add(m)
+    return m
+  })
+  const trafficShadows = new T.InstancedMesh(plane, shadow, traffic.length)
+  trafficShadows.frustumCulled = false
+  scene.add(trafficShadows)
   const props = []
   const board = new RoundedBoxGeometry(2.14, 0.22, 0.095, 1, 0.014),
     leg = new T.BoxGeometry(0.105, 0.86, 0.13)
@@ -757,17 +805,12 @@ export async function createWorld(canvas) {
     })
     for (const mesh of blocks) mesh.instanceMatrix.needsUpdate = true
   }
-  const beacon = new T.Group()
-  for (let i of [-1, 1]) {
-    const post = new T.Mesh(new T.BoxGeometry(0.16, 6, 0.16), basic({ color: 0xffcf70 }))
-    post.position.set(i * 5.8, 3, 0)
-    beacon.add(post)
-  }
-  scene.add(beacon)
+  const routes = escapeRoutes(scene, picture)
   function setup(job) {
     lampInside.position.set(Math.sign(job.target.x) * 11.9, 2.82, job.target.z)
     for (let room of vaults) {
       room.door.rotation.y = room.a
+      room.lever.rotation.z = 0
       room.bars.visible = room.s === job.target
     }
     let n = -4
@@ -785,21 +828,25 @@ export async function createWorld(canvas) {
       p.r.rotation.set(0, p.yaw, 0)
     }
     syncBlocks()
-    beacon.position.set(job.exit.x, 0, job.exit.z)
-    beacon.rotation.y = job.exit.x ? PI / 2 : 0
+    routes.setup(job)
   }
   function tick(t, dt, state) {
+    focus = state.stage === 2 ? 1 - T.MathUtils.smoothstep(state.opened, 0.95, 1.45) : 0
     wind.value = t
+    air(state.auto, state.speed, profile === 2)
+    tip.visible = state.stage === 0
     wander(dt, state.stage === 3 ? state.auto : hero.root.position)
     contact.visible = hero.root.visible
     contact.position.copy(hero.root.position)
     contact.position.y += 0.018
     for (let room of vaults)
       if (room.bars.visible && state.stage >= 2) {
-        room.door.rotation.y = room.a - 1.92 * (1 - Math.pow(Math.max(0, 1 - state.opened * 1.35), 3))
+        const unlatch = T.MathUtils.smoothstep(state.opened, 0, 0.31)
+        room.lever.rotation.z = ((-2 * PI) / 3) * unlatch
+        room.door.rotation.y = room.a - 1.92 * T.MathUtils.smootherstep(state.opened, 0.19, 0.88)
         if (state.opened > 1.6) room.bars.visible = false
       }
-    beacon.visible = state.stage === 3
+    routes.show(state.stage === 3)
     car.root.position.set(
       state.auto.x,
       Math.max(
@@ -816,13 +863,26 @@ export async function createWorld(canvas) {
     car.root.rotation.y = -state.auto.yaw
     car.body.rotation.z = T.MathUtils.damp(car.body.rotation.z, state.steer * state.speed * 0.003, 6, dt)
     car.back.color.set(state.brake ? 0xff6135 : 0xff2810).multiplyScalar(state.brake ? 5.4 : 1.41)
-    car.wheels.forEach((w) => (w.rotation.x -= (state.speed * dt) / 0.352))
+    car.wheels.forEach((w) => {
+      w.rotation.order = 'YXZ'
+      w.rotation.x -= (state.speed * dt) / 0.352
+      if (w.position.z < 0) w.rotation.y = -state.steer * 0.379
+    })
     traffic.forEach((r, i) => {
       const dir = i % 2 ? 1 : -1
       const u = (((t * (6 + i) + i * 73) % 218) - 109) * dir
       r.position.set(u, 0, (i < 2 ? -64 : 64) + dir * 2.5)
       r.rotation.y = (-dir * PI) / 2
+      r.updateMatrix()
+      for (const mesh of fleet) mesh.setMatrixAt(i, r.matrix)
+      o.position.set(u, 0.021, r.position.z)
+      o.rotation.set(-PI / 2, r.rotation.y, 0, 'YXZ')
+      o.scale.set(3.9, 7.4, 1)
+      o.updateMatrix()
+      trafficShadows.setMatrixAt(i, o.matrix)
     })
+    for (const mesh of fleet) mesh.instanceMatrix.needsUpdate = true
+    trafficShadows.instanceMatrix.needsUpdate = true
     let changed = false
     for (let p of props)
       if (p.flying) {
@@ -841,19 +901,26 @@ export async function createWorld(canvas) {
     if (changed) syncBlocks()
   }
   let quality = 1,
-    reflect = true
-  function resize(scale = quality) {
+    profile = 0,
+    reflect = true,
+    focus = 0
+  function resize(scale = quality, mode = profile) {
     quality = scale
-    let w = innerWidth,
-      h = innerHeight
-    const ratio = Math.min(devicePixelRatio, 1.6, Math.sqrt(1600000 / (w * h))) * scale
-    renderer.setSize(Math.max(1, Math.floor(w * ratio)), Math.max(1, Math.floor(h * ratio)), false)
+    profile = mode
+    const { w, h, reflection, optical } = resolution(
+      Math.max(1, innerWidth),
+      Math.max(1, innerHeight),
+      devicePixelRatio,
+      mode,
+      scale,
+    )
+    renderer.setSize(w, h, false)
     renderer.getDrawingBufferSize(screen.value)
-    lens.resize(screen.value.x, screen.value.y, scale)
-    camera.aspect = w / h
+    lens.resize(w, h, optical)
+    camera.aspect = Math.max(1, innerWidth) / Math.max(1, innerHeight)
     camera.updateProjectionMatrix()
-    target.setSize(Math.max(1, Math.floor(w * ratio * 0.45)), Math.max(1, Math.floor(h * ratio * 0.45)))
-    reflect = scale > 0.66
+    target.setSize(Math.max(1, Math.floor(w * reflection)), Math.max(1, Math.floor(h * reflection)))
+    reflect = reflection > 0
     wet.value = reflect ? 1 : 0
   }
   resize()
@@ -864,14 +931,27 @@ export async function createWorld(canvas) {
       mirror.position.y *= -1
       mirror.rotation.x *= -1
       mirror.rotation.z *= -1
+    }
+    batches.frame(camera, reflect ? mirror : null, screen.value.y)
+    // Supply the shadow samplers before either colour view draws the scene.
+    cast(hero.root.visible ? hero.root.position : car.root.position, profile)
+    if (reflect) {
+      // Only the street samples this view. Skip rows beyond the mirrored
+      // horizon, allowing for the maximum puddle distortion and filtering.
+      const horizon = 0.5 + 0.5 * Math.tan(camera.rotation.x) * camera.projectionMatrix.elements[5]
+      const firstRow = Math.max(
+        0,
+        Math.min(target.height - 1, Math.floor((horizon - 0.066) * target.height) - 2),
+      )
+      target.scissor.set(0, firstRow, target.width, target.height - firstRow)
+      target.scissorTest = firstRow > 0
       road.visible = false
       renderer.setRenderTarget(target)
       renderer.render(scene, mirror)
       road.visible = true
       renderer.setRenderTarget(null)
     }
-    cast()
-    lens.draw(scene)
+    lens.draw(scene, focus)
   }
   return { camera, render, setup, tick, props, traffic, streetFurniture, resize, renderer, hero }
 }

@@ -1,7 +1,13 @@
-@import '@fontsource-variable/manrope';
 @import '@fontsource/bodoni-moda/latin-500.css';
 @import '@fontsource/bodoni-moda/latin-500-italic.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
+@font-face {
+  font-family: 'Manrope Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
+}
 :root {
   font-family: 'Manrope Variable', sans-serif;
   color: #fff8e9;
@@ -238,8 +244,12 @@ body.play aside button {
 .mission {
   left: 22px;
   top: 22px;
-  padding: 15px 21px 16px;
-  border-left: 3px solid var(--gold);
+  padding: 11px 42px 12px 16px;
+  background: linear-gradient(95deg, #081117f2 0%, #0d1519c4 64%, #10151900 100%);
+  border: 0;
+  border-left: 2px solid var(--gold);
+  border-radius: 0;
+  backdrop-filter: none;
 }
 .mission .kicker {
   font-size: 10px;
@@ -258,14 +268,19 @@ small {
   left: 50%;
   transform: translateX(-50%);
   top: 22px;
-  padding: 7px 16px;
-  font: 500 21px var(--mono);
+  padding: 5px 13px;
+  font: 500 19px var(--mono);
+  background: #081116bd;
 }
 #mapbox {
   bottom: 22px;
   left: 22px;
-  width: 172px;
-  padding: 6px;
+  width: clamp(126px, 17.8vh, 164px);
+  padding: 3px;
+  background: #0b141adb;
+  box-shadow: 0 4px 22px #0004;
+  border-color: #fff6d54d;
+  overflow: hidden;
 }
 #map {
   width: 100%;
@@ -287,8 +302,8 @@ small {
   text-align: center;
 }
 #marker div {
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   transform: rotate(45deg);
   margin: auto;
   background: #141414dd;
@@ -323,8 +338,9 @@ small {
 }
 #controls {
   bottom: 10px;
-  padding: 9px 15px;
-  gap: 10px;
+  padding: 7px 14px;
+  gap: 9px;
+  background: #081116bf;
   color: #eee9df;
   font-size: 12px;
   white-space: nowrap;
@@ -505,6 +521,7 @@ kbd {
     top: 12px;
     padding: 10px 12px;
     max-width: 37vw;
+    background: #071116d6;
   }
   .mission h2 {
     font-size: 16px;
@@ -665,5 +682,50 @@ kbd {
   }
   #action {
     bottom: 12%;
+  }
+}
+
+.graphics {
+  margin-top: 20px;
+  padding-top: 17px;
+  border-top: 1px solid #bbc9cd30;
+}
+.graphics div[role='group'] {
+  display: flex;
+  gap: 3px;
+  background: #050b0eb3;
+  border-radius: 6px;
+  padding: 3px;
+  margin: 9px 0 6px;
+}
+.graphics div[role] button {
+  font-size: clamp(11px, 3vw, 13px);
+  font-weight: 600;
+  height: 35px;
+  flex: auto;
+  padding: 0 6px;
+  color: #dddcd5;
+}
+.graphics div[role] button:hover {
+  background: #fff1;
+  transform: none;
+}
+.graphics div[role] button[aria-pressed='true'] {
+  background: #ffdda52b;
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px #ffdda55c;
+}
+#panel .graphics small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c0c9c8;
+}
+@media (max-height: 530px) {
+  .graphics {
+    margin-top: 9px;
+    padding-top: 9px;
+  }
+  .graphics div[role] button {
+    height: 28px;
   }
 }

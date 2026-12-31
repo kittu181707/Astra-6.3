@@ -21,10 +21,10 @@ export function leafMaterial(maps, wind) {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-      vec3 dl=normalize(mat3(viewMatrix)*vec3(-.163,.341,-1.));
+      vec3 dl=normalize(mat3(viewMatrix)*vec3(.53,1.21,.9465));
       float scatter=pow(max(0.,dot(dl,-normalize(vViewPosition))),3.);
       float direct=clamp(dot(reflectedLight.directDiffuse,vec3(.33))*4.,0.,1.);
-      outgoingLight+=diffuseColor.rgb*vec3(1.22,.86,.38)*(.14+scatter*(.58+direct*1.28));
+      outgoingLight+=diffuseColor.rgb*vec3(.72,1.,.41)*(.085+scatter*(.42+direct*.94));
       #include <opaque_fragment>`,
     )
   }
@@ -72,7 +72,7 @@ export function makeTrees({ maps, wind, add, plane, shadow, rand, streetFurnitur
   }
   return function tree(x, z) {
     streetFurniture.push({ x, z })
-    const h = 3.25 + rand() * 0.83,
+    const h = 3.21 + rand() * 1.31,
       radius = 0.223 + rand() * 0.118
     const near = Math.max(Math.abs(x), Math.abs(z)) < 55
     add(trunk, wood, x, h * 0.5, z, radius, h, radius, 0xffffff, rand() * PI * 2)
@@ -101,7 +101,7 @@ export function makeTrees({ maps, wind, add, plane, shadow, rand, streetFurnitur
           span,
           span * 1.03,
           1,
-          [0xd4b570, 0xffdb93, 0xb4a769, 0xdfbc74][(j + k) % 4],
+          [0xa7cd8e, 0xfffba6, 0x92bc78, 0xdaea92][(j + k) % 4],
           b,
           rand() * 1.73 - 0.91,
           rand() * 2 - 1,

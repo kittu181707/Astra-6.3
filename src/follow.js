@@ -35,8 +35,8 @@ export function freeDistance(p, origin, x, y, z, furniture, car) {
   return 1
 }
 export function createFollow() {
-  let radius = 3.72,
-    zoom = 3.72,
+  let radius = 2.96,
+    zoom = 2.96,
     height = 0,
     run = 0,
     blend = 1
@@ -48,11 +48,11 @@ export function createFollow() {
     blend = 1
   }
   function adjust(delta) {
-    zoom = clamp(zoom + delta * 0.002, 2.98, 5.7)
+    zoom = clamp(zoom + delta * 0.002, 2.11, 5.61)
   }
   function cycle() {
-    zoom = zoom < 3.45 ? 3.72 : zoom < 4.75 ? 5.35 : 2.98
-    return zoom < 3.45 ? 'Close view' : zoom < 4.75 ? 'Follow view' : 'Wide view'
+    zoom = zoom < 2.57 ? 2.96 : zoom < 3.92 ? 4.83 : 2.11
+    return zoom < 2.57 ? 'Shoulder view' : zoom < 3.92 ? 'Follow view' : 'Wide view'
   }
   function update(cam, p, dt, speed, furniture, auto) {
     const wide = smoothstep(cam.aspect, 0.47, 1.6)
@@ -62,9 +62,9 @@ export function createFollow() {
     radius = damp(radius, zoom + run * 0.68, 8, dt)
     const tilt = clamp(p.pitch, -1.08, 0.29)
     const lift = clamp(-sin(tilt) * radius, -0.81, 1.77)
-    const origin = height + 1.18
+    const origin = height + 1.069 + 0.239 * (1 - smoothstep(radius, 2.1, 2.94))
     const yaw = p.yaw,
-      side = 0.54 * wide,
+      side = 0.421 * wide,
       back = cos(tilt) * radius
     const dx = -sin(yaw) * back + cos(yaw) * side,
       dz = cos(yaw) * back + sin(yaw) * side
@@ -76,7 +76,7 @@ export function createFollow() {
     position.set(p.x + dx * blend, origin + lift * blend + rise, p.z + dz * blend)
     cam.position.copy(position)
     cam.rotation.set(-Math.atan2(lift * blend + rise - 0.13 * close, back * blend + 0.04), -yaw, 0, 'YXZ')
-    const fov = 58 + run * 8 + close * 13 + 3 * (1 - wide)
+    const fov = 54.5 + run * 7.5 + close * 13 + 7 * (1 - wide)
     if (Math.abs(cam.fov - fov) > 0.025) {
       cam.fov = fov
       cam.updateProjectionMatrix()

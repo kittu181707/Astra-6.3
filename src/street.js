@@ -21,20 +21,26 @@ export function furnish({
     ink = 0x21292b,
     bright = 0xd1ab69
   const ball = new T.IcosahedronGeometry(1, 1)
-  const gradient = picture(256, 32, (c) => {
-    for (let i = 0; i < 256; i++) {
-      c.fillStyle = 'hsl(355 70% ' + (24 + Math.sin(i * 0.24) * 3) + '%)'
-      c.fillRect(i, 0, 1, 32)
-    }
-    c.fillStyle = '#ffdc95'
-    c.fillRect(0, 29, 256, 1)
+  const gradient = picture(3072, 104, (c) => {
+    c.fillStyle = '#751c21'
+    c.fillRect(0, 0, 3072, 104)
+    c.fillStyle = '#edcc83'
+    c.fillRect(0, 92, 3072, 3)
     c.textAlign = 'center'
-    c.font = 'bold 18px Georgia'
-    c.fillText('C A F É   M A R A I S', 128, 22)
+    c.font = '52px Georgia'
+    c.fillText('P Â T I S S E R I E', 514, 67)
+    c.fillText('C A F É    M A R A I S', 1536, 67)
+    c.fillText('B R A S S E R I E', 2558, 67)
   })
-  const stripe = new T.MeshBasicMaterial({ map: gradient })
-  for (let j = 0; j < 3; j++)
-    add(plane, stripe, -8.231, 3.082, 12 + j * 3.5, 3.5, 0.267, 1, 0xffffff, PI / 2)
+  gradient.anisotropy = 8
+  const stripe = new T.MeshStandardMaterial({
+    map: gradient,
+    roughness: 0.81,
+    emissiveMap: gradient,
+    emissive: 0xffcc77,
+    emissiveIntensity: 0.32,
+  })
+  add(plane, stripe, -8.221, 3.082, 15.5, 10.72, 0.27, 1, 0xffffff, PI / 2)
   for (let j = 0; j < 17; j++) {
     const z = 10.55 + j * 0.618
     add(pole, glow, -8.325, 2.953, z, 0.031, 0.062, 0.031)
@@ -48,21 +54,6 @@ export function furnish({
     box(-8.6, 0.436, z, 0.66, 0.6, 0.62, 0x103732, iron)
     for (let y of [0.203, 0.67]) box(-8.6, y, z, 0.68, 0.044, 0.66, bright, iron)
     add(plane, shadow, -8.6, 0.142, z, 1.5, 1.5, 1, 0xffffff, 0, -PI / 2)
-    for (let j = 0; j < 45; j++) {
-      const a = rand() * PI * 2,
-        r = rand() * 0.26
-      add(
-        ball,
-        stone,
-        -8.6 + Math.sin(a) * r,
-        0.77 + rand() * 0.66,
-        z + Math.cos(a) * r,
-        0.101,
-        0.16,
-        0.124,
-        [0x526234, 0x263d23, 0x364220][j % 3],
-      )
-    }
   }
   for (let z of [15.8, 18]) {
     add(pole, stone, -8.37, 1.082, z, 0.057, 0.161, 0.057, 0xbb9269)
@@ -107,7 +98,6 @@ export function furnish({
     emissive: 0xffcc8b,
     emissiveIntensity: 0.31,
   })
-  const leafGeometry = new T.OctahedronGeometry(1)
   const flagGeometry = new T.PlaneGeometry(1, 1, 14, 6)
   const tricolor = picture(192, 128, (c) => {
     for (let i = 0; i < 3; i++) {
@@ -130,7 +120,6 @@ export function furnish({
     `,
       )
   }
-  const shades = [0xad7430, 0xb7813a, 0x9d6028, 0x76431c, 0xddad4b, 0x989742]
   const grate = picture(128, 128, (c) => {
     c.fillStyle = '#292927'
     c.fillRect(0, 0, 128, 128)
@@ -175,24 +164,6 @@ export function furnish({
         box(side * 6.138, 0.068, z + j + 0.5, 0.277, 0.14, 0.991, tint)
       }
       box(side * 5.62, 0.003, z, 0.072, 0.006, 43, 0xc6b283)
-      for (let j = 0; j < 492; j++) {
-        let x = side * (5.96 + (rand() - 0.5) * (rand() > 0.85 ? 10 : 1.24))
-        let size = 0.033 + rand() * 0.073
-        add(
-          leafGeometry,
-          stone,
-          x,
-          Math.abs(x) > 6 ? 0.147 : 0.015,
-          z + rand() * 43 - 21.5,
-          size,
-          0.009,
-          size * 0.52,
-          shades[j % 6],
-          rand() * PI,
-          0,
-          rand() * 0.14,
-        )
-      }
     }
   }
 }
