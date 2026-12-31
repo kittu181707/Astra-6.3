@@ -1,0 +1,28 @@
+{
+  "name": "rue-dor",
+  "version": "0.1.0",
+  "description": "A first-person browser heist through the streets of Paris.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "vite build --base=./",
+    "dev": "vite",
+    "preview": "vite preview",
+    "check": "node tests/run.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kittu181707/Astra-6.3.git"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/bodoni-moda": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.2",
+    "lucide-static": "^1.97.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}
