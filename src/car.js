@@ -8,14 +8,30 @@ export function grandTourer(paint = 0x154138) {
     body = new T.Group(),
     wheels = []
   root.add(body)
-  const panel = new T.MeshStandardMaterial({ color: paint, metalness: 0.68, roughness: 0.22 })
+  const panel = new T.MeshPhysicalMaterial({
+    color: paint,
+    metalness: 0.53,
+    roughness: 0.31,
+    clearcoat: 1,
+    clearcoatRoughness: 0.115,
+    envMapIntensity: 1.12,
+  })
   const mirror = new T.MeshStandardMaterial({ color: 0xb2aca1, metalness: 0.87, roughness: 0.2 })
   const tyre = new T.MeshStandardMaterial({ color: 0x141719, roughness: 0.78 })
-  const glass = new T.MeshStandardMaterial({ color: 0x16232a, metalness: 0.52, roughness: 0.09 })
+  const glass = new T.MeshStandardMaterial({
+    color: 0x1b2429,
+    metalness: 0.72,
+    roughness: 0.135,
+    envMapIntensity: 1.25,
+  })
   const back = new T.MeshBasicMaterial({ color: 0xff2810, toneMapped: false })
-  const lamp = new T.MeshBasicMaterial({ color: 0xffebbb, toneMapped: false })
+  const lamp = new T.MeshBasicMaterial({
+    color: new T.Color(0xffebbb).multiplyScalar(4.8),
+    toneMapped: false,
+  })
   function put(geometry, m, x = 0, y = 0, z = 0, parent = body) {
     const o = new T.Mesh(geometry, m)
+    o.receiveShadow = true
     o.position.set(x, y, z)
     parent.add(o)
     return o

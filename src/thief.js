@@ -5,9 +5,9 @@ const { sin, cos, PI } = Math,
   tau = PI * 2
 const { clamp, lerp, smoothstep, damp } = T.MathUtils
 const vec = (...p) => new T.Vector3(...p)
-const night = 0x262b33,
-  wool = 0x313944,
-  lapel = 0x434855,
+const night = 0x20232a,
+  wool = 0x262a31,
+  lapel = 0x32363e,
   silk = 0xe3dcca,
   leather = 0x1b1818,
   black = 0x101218,
@@ -30,11 +30,30 @@ function mesh(pos, indices) {
 function loft(rows, fold = 0, n = 24) {
   const p = [],
     idx = []
+  // Subdivide the hero's patterns only. Bias the creases diagonally so they
+  // gather at the elbow, knee and waist instead of forming concentric rings.
+  const detailed = n >= 24 && fold > 0
+  if (detailed)
+    rows = rows.flatMap((row, i) => {
+      if (i === rows.length - 1) return [row]
+      const b = rows[i + 1],
+        steps = Math.ceil((b[0] - row[0]) / 0.011)
+      return Array.from({ length: steps }, (_, j) =>
+        Array.from({ length: 5 }, (_, k) => lerp(row[k] ?? 0, b[k] ?? 0, j / steps)),
+      )
+    })
   rows.forEach(([y, w, d, z = 0, x = 0], i) => {
     for (let j = 0; j < n; j++) {
-      let a = (tau * j) / n
-      const wrinkle =
-        fold * (0.45 * sin(a * 7 + y * 29) + 0.25 * cos(a * 4 - y * 57) + 0.3 * cos(2 * a + 54 * y))
+      const a = (tau * j) / n
+      let wrinkle = fold * (0.31 * sin(5 * a + 12 * y) + 0.24 * cos(a * 3 - 23 * y))
+      if (detailed) {
+        const drape = y + 0.036 * sin(a * 1.0 + 9 * y) + 0.015 * cos(2 * a - y)
+        const tension = 0.5 + 0.5 * cos(a * 2.0 + 24 * y)
+        const ridge = Math.pow(0.5 + 0.5 * cos(drape * 107 + 1.1 * sin(a * 3)), 5)
+        const gather = n === 40 ? Math.exp(-120 * (y - 0.158) ** 2) : 0.48 + 0.39 * cos(38 * y + 2 * a)
+        wrinkle += fold * gather * (1.83 * ridge - 0.68) * (0.57 + tension)
+        if (n === 24) wrinkle += 0.045 * Math.pow(Math.abs(cos(a)), 24)
+      }
       p.push(x + w * sin(a) * (1 + wrinkle), y, z + d * cos(a) * (1 + wrinkle))
       const k = i * n + j,
         l = i * n + ((j + 1) % n)
@@ -94,19 +113,36 @@ function portrait(bone, data, cloth, polished) {
   const count = new Uint32Array(data, 0, 1)[0]
   const xyz = Float32Array.from(new Int16Array(data, 4, count * 3), (n) => n * 0.00001)
   const face = mesh(xyz, Array.from(new Uint16Array(data, 4 + count * 6)))
-  const hair = 0x281d19
-  const stubble = new T.Color(0x50382d)
+  const hair = 0x1e1816
+  const stubble = new T.Color(0x44312b)
+  const mouth = new T.Color(0x9b5547)
+  const pos = face.attributes.position
+  for (let i = 0; i < count; i++) {
+    const jaw = (1 - smoothstep(pos.getY(i), 0.049, 0.111)) * smoothstep(pos.getZ(i), 0.018, 0.089)
+    pos.setX(i, pos.getX(i) * (1 + 0.129 * jaw))
+  }
+  face.computeVertexNormals()
   let seed = 819
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   put(face, (c, x, y, z) => {
-    c.set(0xbf8665)
-    const beard =
-      (1 - smoothstep(y, 0.07 + 0.69 * Math.abs(x), 0.084 + 0.72 * Math.abs(x))) *
-      smoothstep(z, 0.022, 0.072)
-    const upperLip = (1 - smoothstep(Math.abs(y - 0.084), 0.005, 0.012)) * smoothstep(z, 0.105, 0.12)
-    c.lerp(stubble, Math.max(beard, upperLip) * (0.71 + random() * 0.25))
-    if ((y > 0.105 && z < 0.022) || y > 0.21) c.lerp(new T.Color(hair), smoothstep(y, 0.11, 0.165))
-    if (y < 0.06 && z < 0.075) c.multiplyScalar(0.62)
+    c.set(0xc08b70)
+    const side = Math.abs(x)
+    const line = 0.052 + side * 0.68
+    const beard = (1 - smoothstep(y, line - 0.015, line + 0.015)) * smoothstep(z, 0.023, 0.084)
+    const upperLip =
+      (1 - smoothstep(Math.abs(y - 0.088), 0.002, 0.011)) *
+      smoothstep(z, 0.109, 0.121) *
+      (1 - smoothstep(side, 0.019, 0.035))
+    c.lerp(stubble, Math.max(beard, upperLip) * (0.56 + random() * 0.115))
+    c.lerp(
+      mouth,
+      (1 - smoothstep(Math.abs(y - 0.073), 0.003, 0.007)) *
+        smoothstep(z, 0.114, 0.122) *
+        (1 - smoothstep(side, 0.017, 0.029)),
+    )
+    if ((y > 0.105 && z < 0.022) || y > 0.199) c.lerp(new T.Color(hair), smoothstep(y, 0.111, 0.165))
+    const neck = smoothstep(z, 0.067, 0.112) + smoothstep(y, 0.04, 0.081)
+    c.multiplyScalar(0.49 + 0.51 * Math.min(1, neck))
   })
   // Swept-back hair. The silhouette follows the temple, ears and nape.
   const scalp = [],
@@ -114,13 +150,13 @@ function portrait(bone, data, cloth, polished) {
   const lock = (a, t) => {
     const front = cos(a),
       part = smoothstep(front, 0.2, 0.92)
-    const line = 0.169 + 0.044 * part - 0.097 * smoothstep(-front, 0.04, 0.82) + 0.005 * sin(5 * a)
+    const line = 0.162 + 0.036 * part - 0.097 * smoothstep(-front, 0.04, 0.82) + 0.005 * sin(5 * a)
     const lat = lerp(Math.asin((line - 0.149) / 0.137), PI / 2, t)
     const fullness = 0.003 * sin(a * 11 + t * 6) + 0.002 * cos(21 * a + t * 3)
     return [
-      sin(a) * (0.083 + fullness) * cos(lat) - 0.013 * t,
-      0.149 + (0.13 + fullness) * sin(lat) + 0.018 * part * sin(t * PI),
-      (0.114 + fullness) * front * cos(lat) - 0.001 - 0.012 * t,
+      sin(a) * (0.084 + fullness) * cos(lat) - 0.013 * t,
+      0.149 + (0.123 + fullness) * sin(lat) + 0.014 * part * sin(t * PI),
+      (0.124 + fullness) * front * cos(lat) - 0.001 - 0.012 * t,
     ]
   }
   for (let i = 0; i <= 14; i++)
@@ -136,7 +172,7 @@ function portrait(bone, data, cloth, polished) {
       swirl = 0.36 + random() * 0.23,
       start = random() * 0.23 - 0.05
     const points = [0, 0.15, 0.37, 0.6, 0.8].map((t) => lock(a + t * swirl, t + start * (1 - t)))
-    piping(points, 0.0015 + random() * 0.0027, [0x1f1614, 0x332720, 0x291e18, 0x44332a][j % 4], 8)
+    piping(points, 0.0009 + random() * 0.0018, [0x1f1614, 0x241c17, 0x211a16, 0x342821][j % 4], 8)
   }
   for (let j = 0; j < 26; j++) {
     const x = (j / 25 - 0.5) * 0.108,
@@ -149,15 +185,15 @@ function portrait(bone, data, cloth, polished) {
         [x - 0.02, 0.276, 0.021],
         [x - 0.016, 0.258, -0.04],
       ],
-      0.003 + random() * 0.003,
+      0.0016 + random() * 0.002,
       j % 3 ? hair : 0x3d2c22,
     )
   }
   const shades = tailor(bone, polished)
   for (let side of [-1, 1]) {
     const x = side * 0.038
-    oval(black, x, 0.148, 0.113, 0.038, 0.024, 0.007, -0.13, side * 0.34)
-    shades.oval(0x1b2329, x, 0.147, 0.115, 0.035, 0.021, 0.007, -0.13, side * 0.34)
+    oval(black, x, 0.148, 0.116, 0.035, 0.021, 0.006, -0.13, side * 0.34)
+    shades.oval(0x1b2329, x, 0.147, 0.118, 0.032, 0.0185, 0.006, -0.13, side * 0.34)
     shades.piping(
       [
         [side * 0.073, 0.156, 0.101],
@@ -199,20 +235,20 @@ function jacket(bone, cloth) {
     [-0.065, 0.207, 0.151, -0.009],
     [0.015, 0.201, 0.148, -0.012],
     [0.053, 0.192, 0.139, -0.008],
-    [0.102, 0.163, 0.116, -0.003],
-    [0.135, 0.168, 0.114],
+    [0.102, 0.176, 0.121, -0.003],
+    [0.135, 0.173, 0.114],
     [0.153, 0.171, 0.117],
-    [0.162, 0.166, 0.116],
+    [0.162, 0.17, 0.116],
     [0.172, 0.174, 0.123],
     [0.191, 0.168, 0.114],
     [0.202, 0.174, 0.117],
     [0.26, 0.178, 0.132, 0.002],
     [0.342, 0.199, 0.146, 0.008],
     [0.399, 0.211, 0.146, 0.009],
-    [0.455, 0.225, 0.132, 0.001],
-    [0.498, 0.227, 0.104],
-    [0.527, 0.206, 0.091],
-    [0.546, 0.137, 0.086],
+    [0.455, 0.213, 0.132, 0.001],
+    [0.491, 0.206, 0.104],
+    [0.519, 0.18, 0.091],
+    [0.541, 0.132, 0.086],
     [0.578, 0.093, 0.076],
   ]
   const coat = loft(rows, 0.048, 40)
@@ -223,10 +259,19 @@ function jacket(bone, cloth) {
       z = hem.getZ(i),
       y = hem.getY(i)
     const edge = (1 - smoothstep(y, 0.015, 0.14)) * smoothstep(Math.abs(x), 0, 0.099)
-    hem.setZ(i, z * (1 + edge * 0.29))
+    const opening =
+      (1 - smoothstep(Math.abs(x), 0, 0.101)) *
+      (1 - smoothstep(y, -0.12, 0.122)) *
+      smoothstep(z, 0.088, 0.13)
+    hem.setY(i, y + opening * 0.122 + 0.005 * sin(24 * x) * edge)
+    hem.setZ(i, z * (1 + edge * 0.21) - 0.014 * opening)
   }
   coat.computeVertexNormals()
-  put(coat, wool)
+  put(coat, (c, x, y) => {
+    const underArm = smoothstep(Math.abs(x), 0.111, 0.197) * Math.exp(-23 * (y - 0.306) ** 2)
+    const collar = Math.exp(-144 * (y - 0.53) ** 2) * (1 - smoothstep(Math.abs(x), 0.069, 0.16))
+    c.set(wool).multiplyScalar(1 - 0.44 * underArm - 0.35 * collar)
+  })
   piping(
     rows.map(([y, , d, z = 0]) => [0, y, z - d - 0.002]),
     0.0018,
@@ -367,11 +412,11 @@ function arm(left, upper, fore, cloth, shiny) {
         [-0.253, 0.068, 0.076],
         [-0.222, 0.065, 0.073],
         [-0.127, 0.074, 0.084],
-        [-0.044, 0.081, 0.098],
-        [0.016, 0.084, 0.098],
-        [0.052, 0.076, 0.084],
-        [0.069, 0.047, 0.061],
-        [0.079, 0.018, 0.024],
+        [-0.044, 0.074, 0.089],
+        [0.016, 0.073, 0.092],
+        [0.046, 0.064, 0.079],
+        [0.063, 0.044, 0.053],
+        [0.072, 0.015, 0.023],
       ],
       0.047,
     ),
@@ -509,7 +554,7 @@ function leg(thigh, shin, foot, cloth, shiny) {
 }
 function carry(bone, material) {
   const b = tailor(bone, material)
-  b.put(new RoundedBoxGeometry(0.51, 0.25, 0.208, 4, 0.079), 0x30221e)
+  b.put(new RoundedBoxGeometry(0.51, 0.25, 0.208, 4, 0.079), 0x64402e)
   b.put(new RoundedBoxGeometry(0.54, 0.102, 0.22, 3, 0.044), leather, 0, -0.083, 0)
   for (let side of [-1, 1]) {
     const x = side * 0.133
@@ -522,9 +567,12 @@ function carry(bone, material) {
         [x, 0.073, 0.099],
       ],
       0.014,
-      0x191612,
+      0x382219,
     )
     b.put(new T.BoxGeometry(0.037, 0.033, 0.009), gold, x, 0.062, -0.112)
+    b.put(new T.BoxGeometry(0.028, 0.022, 0.012), 0x291b14, x, 0.062, -0.113)
+    for (const y of [-0.075, -0.052, 0.014, 0.043, 0.079])
+      b.oval(0xb38856, x, y, -0.121, 0.003, 0.003, 0.002)
     b.piping(
       [
         [side * 0.227, -0.054, -0.098],
@@ -558,35 +606,97 @@ function carry(bone, material) {
   b.finish()
 }
 
-function fabric(gloss) {
-  const m = new T.MeshStandardMaterial({
+// Project each swatch in joint space so the nap follows the garment as it moves.
+// Smoothly weight the projections around a sleeve or shoe, avoiding a UV seam.
+export function fabric(gloss, maps) {
+  const material = new T.MeshStandardMaterial({
     vertexColors: true,
     side: T.DoubleSide,
-    roughness: gloss ? 0.32 : 0.78,
-    metalness: gloss ? 0.32 : 0,
+    roughness: gloss ? 0.46 : 0.87,
   })
-  m.onBeforeCompile = (s) => {
+  material.onBeforeCompile = (s) => {
+    const swatch = gloss ? 'hide' : 'tweed'
+    s.uniforms.grainMap = { value: maps[swatch] }
+    s.uniforms.reliefMap = { value: maps[swatch + '-n'] }
+    s.uniforms.polish = { value: gloss ? 1 : 0 }
+    const vary = 'varying vec3 cut, panelNormal;\n'
+    s.vertexShader =
+      vary +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      cut=position;
+      panelNormal=normal;
+    `,
+      )
+    s.fragmentShader =
+      vary +
+      'uniform sampler2D grainMap,reliefMap;uniform float polish;uniform mat3 normalMatrix;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      vec3 p=cut*mix(1.93,2.6,polish);
+      vec3 w=pow(abs(panelNormal),vec3(5.));
+      w/=max(dot(w,vec3(1.)),.001);
+      float yarn=dot(w,vec3(texture2D(grainMap,p.zy).r,texture2D(grainMap,p.xz).r,texture2D(grainMap,p.xy).r));
+      diffuseColor.rgb*=clamp(1.+(yarn-.48)*1.9,.58,1.42);
+    `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
+      vec2 sx=texture2D(reliefMap,p.zy).rg-.5;
+      vec2 sy=texture2D(reliefMap,p.xz).rg-.5;
+      vec2 sz=texture2D(reliefMap,p.xy).rg-.5;
+      vec3 nap=w.x*vec3(0.,sx.yx)+w.y*vec3(sy.x,0.,sy.y)+w.z*vec3(sz,0.);
+      normal=normalize(normal+normalMatrix*nap*mix(.79,1.1,polish));
+      roughnessFactor=clamp(roughnessFactor+(yarn-.5)*.32,.3,.98);
+    `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+      float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.1);
+      outgoingLight+=edge*(.15+reflectedLight.directDiffuse*1.4)*vec3(.043,.055,.073)*(1.-polish);
+      #include <opaque_fragment>`,
+        )
+  }
+  return material
+}
+
+export function complexion() {
+  const skin = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.74 })
+  skin.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-      float edge=pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.4);
-      float litEdge=max(dot(normal,normalize(mat3(viewMatrix)*vec3(-.4,.32,-.84))),0.);
-      outgoingLight+=edge*(vec3(.032,.041,.057)+vec3(.89,.49,.172)*litEdge);
-      float bounce=.17+.62*max(0.,dot(normal,normalize(vec3(.72,.42,.66))));
-      outgoingLight+=diffuseColor.rgb*bounce*.63;
+      float backlight=max(0.,dot(-normal,normalize(mat3(viewMatrix)*vec3(-.163,.341,-1.))));
+      float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+      outgoingLight+=diffuseColor.rgb*vec3(.17,.071,.035)*(.33+backlight*edge);
       #include <opaque_fragment>`,
     )
   }
-  return m
+  return skin
 }
-export function createThief(data) {
+export function createThief(data, maps) {
   const root = new T.Group(),
     hips = group(root),
     body = group(hips),
-    head = group(body, 0, 0.579, 0.042)
-  const cloth = fabric(false),
-    shiny = fabric(true)
-  portrait(head, data, cloth, shiny)
+    head = group(body, 0, 0.569, 0.047)
+  const cloth = fabric(false, maps),
+    shiny = fabric(true, maps)
+  head.scale.set(1.036, 0.982, 1)
+  const lenses = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.165,
+    metalness: 0.46,
+    envMapIntensity: 1.7,
+  })
+  portrait(head, data, complexion(), lenses)
   jacket(body, cloth)
   const bag = group(body, -0.073, 0.073, -0.211)
   carry(bag, shiny)
@@ -608,7 +718,7 @@ export function createThief(data) {
     strap.piping(
       belt.map(([x, y, z]) => [x + w, y, z]),
       0.006,
-      leather,
+      Math.abs(w) > 0.014 ? 0x714932 : 0x3b251b,
       38,
     )
   strap.finish()
@@ -617,7 +727,7 @@ export function createThief(data) {
       shin = group(thigh, 0, -0.45, 0),
       foot = group(shin, 0, -0.446, 0)
     leg(thigh, shin, foot, cloth, shiny)
-    const shoulder = group(body, side * 0.202, 0.453, 0),
+    const shoulder = group(body, side * 0.193, 0.442, -0.006),
       elbow = group(shoulder, 0, -0.306, 0)
     arm(side, shoulder, elbow, cloth, shiny)
     return { side, thigh, shin, foot, shoulder, elbow }
@@ -653,19 +763,19 @@ export function createThief(data) {
     root.rotation.y = PI - facing
     const breath = sin(time * 2.53)
     hips.position.y = 0.979 - 0.054 * weight - lift * cos(phase * 2 - 0.3)
-    hips.position.x = 0.015 * sin(phase) * weight + 0.014 * (1 - weight) * cos(time * 0.83)
+    hips.position.x = 0.015 * sin(phase) * weight + (1 - weight) * (0.021 + 0.008 * cos(time * 0.83))
     hips.rotation.y = -0.107 * cos(phase) * weight
     body.rotation.set(
       0.04 + 0.178 * running + breath * 0.008,
-      0.277 * cos(phase) * weight + 0.065 * (1 - weight) * sin(time * 0.76),
-      clamp(difference * 0.058, -0.12, 0.12) - 0.023 * weight * sin(phase),
+      0.277 * cos(phase) * weight + (1 - weight) * (0.108 + 0.047 * sin(time * 0.76)),
+      clamp(difference * 0.058, -0.12, 0.12) - 0.023 * weight * sin(phase) + 0.044 * (1 - weight),
     )
     head.rotation.set(
       -body.rotation.x * 0.86 + 0.026 + 0.018 * sin(time * 1.4),
       -0.13 * cos(phase) * weight +
         sin(time * 0.84) * 0.145 * (1 - weight) -
         clamp(difference * 0.18, -0.24, 0.24),
-      0,
+      -0.062 * (1 - weight),
     )
     bag.visible = sling.visible = looted
     bag.rotation.z = -0.197 + 0.066 * weight * cos(phase + 0.6)
@@ -677,7 +787,7 @@ export function createThief(data) {
       const extent = lerp(0.354, 0.445, running)
       const swing = clamp((u - contact) / (1 - contact), 0, 1)
       const z =
-        side * 0.068 * (1 - weight) +
+        side * 0.106 * (1 - weight) +
         weight * extent * (u < contact ? 1 - (2 * u) / contact : -cos(PI * swing))
       const toe = sin(PI * swing)
       const y = 0.092 + weight * toe * (0.142 + running * 0.333) * (1.07 + 0.37 * cos(PI * swing))
@@ -698,12 +808,13 @@ export function createThief(data) {
           0.33 * running +
           weight * swingArm * (0.4 + 0.46 * running) +
           breath * 0.022 +
-          side * 0.083 * (1 - weight),
+          side * 0.159 * (1 - weight),
         -side * (0.24 + 0.07 * running),
-        side * (0.158 + 0.058 * running + 0.014 * sin(time) * !drive),
+        side * (0.132 + 0.065 * running + 0.014 * sin(time) * !drive),
       )
-      elbow.rotation.x = -0.419 - weight * (0.16 + 0.64 * running - 0.15 * swingArm)
-      elbow.rotation.z = -side * 0.117
+      elbow.rotation.x =
+        -0.427 - side * 0.098 * (1 - weight) - weight * (0.16 + 0.64 * running - 0.15 * swingArm)
+      elbow.rotation.z = -side * 0.163
     }
     return Math.floor(cycle * 2) !== Math.floor(before * 2)
   }

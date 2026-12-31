@@ -1,4 +1,8 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { daylight } from './daylight.js'
+import { details, weather, wetStreet } from './surfaces.js'
+import { makeTrees } from './canopy.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { furnish } from './street.js'
@@ -39,7 +43,7 @@ function halo() {
 export async function createWorld(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.93
+  renderer.toneMappingExposure = 1.01
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -55,7 +59,8 @@ export async function createWorld(canvas) {
       ['Diffuse', 'nor_gl', 'Rough'].map((b) => a + '_' + b),
     ),
   ]
-  const [portrait, sky, ...textures] = await Promise.all([
+  const [maps, portrait, sky, ...textures] = await Promise.all([
+    details(tex),
     new T.FileLoader().setResponseType('arraybuffer').loadAsync('./portrait.bin'),
     new HDRLoader().loadAsync('./qwantani_sunset_puresky_hdri.hdr'),
     ...names.map((n) => tex.loadAsync('./' + n + '.webp')),
@@ -68,42 +73,49 @@ export async function createWorld(canvas) {
   })
   sky.mapping = T.EquirectangularReflectionMapping
   scene.background = scene.environment = sky
-  scene.backgroundRotation.y = scene.environmentRotation.y = 2.295
-  scene.backgroundIntensity = 0.3
-  scene.environmentIntensity = 0.23
-  scene.fog = new T.FogExp2(0xe7aa77, 0.00348)
-  scene.add(new T.HemisphereLight(0xffecd6, 0x9a8076, 0.51))
-  const sun = new T.DirectionalLight(0xffbf79, 4.2)
-  sun.position.set(-17, 29, -86)
+  scene.backgroundRotation.set(0.219, 2.354, 0)
+  scene.environmentRotation.copy(scene.backgroundRotation)
+  scene.backgroundIntensity = 0.44
+  scene.environmentIntensity = 0.184
+  scene.fog = new T.FogExp2(0xab9787, 0.00295)
+  scene.add(new T.HemisphereLight(0xb7cdee, 0x927b70, 0.375))
+  const sun = new T.DirectionalLight(0xffcd8f, 6.85)
+  sun.position.set(-22, 46, -135)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { left: -68, right: 68, bottom: -60, top: 60, near: 0.2, far: 210 })
+  Object.assign(sun.shadow.camera, { left: -74, right: 74, bottom: -41, top: 48, near: 0.2, far: 290 })
   sun.shadow.normalBias = 0.035
   sun.shadow.bias = -0.00018
-  sun.shadow.radius = 2
+  sun.shadow.radius = 1.48
   scene.add(sun)
+  const lens = daylight(renderer, camera, sun)
   const basic = (p) => new T.MeshBasicMaterial(p),
     mat = (p) => new T.MeshStandardMaterial(p)
   const cube = new T.BoxGeometry(),
     plane = new T.PlaneGeometry(),
     pole = new T.CylinderGeometry(1, 1, 1, 9)
-  const stone = mat({ roughness: 0.78 }),
+  const stone = weather(mat({ roughness: 0.78 }), maps, 0.94),
     iron = mat({ roughness: 0.33, metalness: 0.48 })
-  const facade = mat({ map: textures[0], roughness: 0.83 })
-  const glow = basic({ color: 0xffe7af, toneMapped: false })
-  const shopsMat = [0, 1, 2].map((i) => {
-    let map = textures[1].clone()
+  const facade = weather(mat({ map: textures[0], roughness: 0.8 }), maps, 0.68, 'facade')
+  const glow = basic({ color: new T.Color(0xffd88d).multiplyScalar(4.1), toneMapped: false })
+  const shopsMat = [0, 1, 2, 3, 4, 5].map((index) => {
+    const i = index % 3
+    let map = (index < 3 ? textures[1] : maps.arcade).clone()
     map.repeat.y = 0.327
     map.offset.y = (2 - i) / 3 + 0.003
     map.needsUpdate = true
-    return mat({
-      map,
-      emissiveMap: map,
-      emissive: 0xffcf96,
-      emissiveIntensity: 0.34,
-      roughness: 0.84,
-      envMapIntensity: 0.07,
-    })
+    return weather(
+      mat({
+        map,
+        emissiveMap: map,
+        emissive: 0xffcf96,
+        emissiveIntensity: 0.41,
+        roughness: 0.48,
+        envMapIntensity: 0.09,
+      }),
+      maps,
+      0.36,
+    )
   })
   const radial = halo()
   const shadow = basic({
@@ -148,7 +160,7 @@ export async function createWorld(canvas) {
         obj.setMatrixAt(i, a)
         obj.setColorAt(i, new T.Color(c))
       })
-      obj.castShadow = !m.isMeshBasicMaterial && m !== facade && m !== paving
+      obj.castShadow = !m.isMeshBasicMaterial && !m.transparent && m !== facade && m !== paving
       obj.receiveShadow = !m.isMeshBasicMaterial
       scene.add(obj)
     }
@@ -165,8 +177,9 @@ export async function createWorld(canvas) {
       color,
     })
   }
-  const paving = surface(5, 10, 0xaaa39c, 0.87)
-  const asphalt = surface(2, 38, 0x646874, 0.61)
+  const paving = weather(surface(5, 11, 0x908e89, 0.78), maps, 0.75, 'pavement')
+  const roadPaint = weather(mat({ roughness: 0.81 }), maps, 0.9, 'paint')
+  const asphalt = surface(2, 43, 0x999da5, 0.72)
   const road = new T.Mesh(new T.PlaneGeometry(310, 310), asphalt)
   road.rotation.x = -PI / 2
   road.receiveShadow = true
@@ -177,24 +190,7 @@ export async function createWorld(canvas) {
     })
   const screen = { value: new T.Vector2() },
     wet = { value: 1 }
-  asphalt.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { mirrorTex: { value: target.texture }, screen, wet })
-    s.fragmentShader =
-      'uniform sampler2D mirrorTex; uniform vec2 screen; uniform float wet;\n' +
-      s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-    vec2 coords=gl_FragCoord.xy/screen;
-    coords.y=1.-coords.y;
-    vec2 ripple=texture2D(normalMap,vNormalMapUv).rg-.5;
-    float puddle=1.-smoothstep(.32,.76,texture2D(roughnessMap,vRoughnessMapUv*.37).g);
-    coords+=ripple*vec2(.032,.115)*(1.15-puddle*.72);
-    vec3 reflection=texture2D(mirrorTex,coords).rgb;
-    float fres=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-    outgoingLight=mix(outgoingLight,reflection,wet*(.065+.24*puddle+.26*fres));
-    #include <opaque_fragment>`,
-      )
-  }
+  wetStreet(asphalt, maps, target.texture, screen, wet)
   const ink = 0x282624,
     cream = 0xe0c8a6,
     brass = 0xdb9950
@@ -304,6 +300,22 @@ export async function createWorld(canvas) {
     vaults.push({ door, bars, a, s })
     part(0, 3.76, -3, 2, 0.04, 0.55, 0xffffff, glow)
   }
+  const trim = new RoundedBoxGeometry(1, 1, 1, 1, 0.048)
+  const blossoms = new T.IcosahedronGeometry(1, 0)
+  const planterLeaf = new T.MeshLambertMaterial({
+    map: maps['plane-tree'],
+    alphaTest: 0.3,
+    side: T.DoubleSide,
+  })
+  const glass = new T.MeshStandardMaterial({
+    color: 0x3e4e52,
+    metalness: 0.68,
+    roughness: 0.15,
+    transparent: true,
+    opacity: 0.15,
+    depthWrite: false,
+    envMapIntensity: 1.72,
+  })
   function building(bx, bz) {
     add(plane, paving, bx, 0.13, bz, 52, 52, 1, 0xffffff, 0, -PI / 2)
     box(bx, 0.025, bz, 52, 0.2, 52, 0x908980)
@@ -327,13 +339,46 @@ export async function createWorld(canvas) {
           (s) => Math.abs(x - s.x) < 4.1 && Math.abs(z - s.z) < 0.6 && Math.abs(sx) > 0.9,
         )
         const cafe = Math.abs(x + 10) < 0.1 && Math.abs(z - 15.5) < 0.2
-        const k = cafe ? 0 : rand() > 0.53 ? 1 : 2
+        const block = Math.round((bx + bz * 3) / 64)
+        const k = cafe ? 0 : 1 + ((i + Math.abs(block * 3) + Math.round((2 * a) / PI) + 6) % 5)
+        const close = Math.abs(x) < 55 && Math.abs(z) < 55
+        const detail = (lateral, f, y, w, hh, d, col, m = stone, g = cube) =>
+          add(g, m, x + sx * f + sz * lateral, y, z + sz * f - sx * lateral, w, hh, d, col, a)
         if (s) vault(x, z, a, s)
         else {
           face(-0.28, 2.1, 11, 4.2, 0.54, ink)
           add(plane, shopsMat[k], x + sx * 0.022, 2.12, z + sz * 0.022, 10.92, 3.98, 1, 0xffffff, a)
+          if (close) {
+            const frame = [0x672120, 0x192f24, 0x655441, 0x1a2334, 0x4c2c18, 0x536149][k]
+            const opening = [1.17, 1.11, 0.95, 0.94, 0.74, 0.85][k]
+            for (const side of [-1, 1]) {
+              for (const u of [5.31, opening]) {
+                detail(u * side, 0.077, 2.12, 0.164, 3.96, 0.23, frame)
+                detail(u * side, 0.183, 2.13, 0.053, 3.94, 0.04, 0xa78756, iron)
+                detail(u * side, 0.128, 0.366, 0.26, 0.48, 0.217, frame)
+                detail(u * side, 0.105, 3.416, 0.29, 0.145, 0.21, frame)
+              }
+              detail(0.724 * side, 0.077, 1.59, 0.036, 0.43, 0.07, brass, iron)
+              detail(
+                ((5.3 + opening) * side) / 2,
+                0.071,
+                2.079,
+                5.22 - opening,
+                2.55,
+                1,
+                0xffffff,
+                glass,
+                plane,
+              )
+              detail(((5.3 + opening) * side) / 2, 0.123, 0.78, 5.22 - opening, 0.092, 0.27, frame)
+            }
+            face(0.05, 0.212, 10.97, 0.17, 0.37, 0x756759)
+            face(0.12, 3.47, 10.99, 0.065, 0.2, frame)
+            face(0.124, 4.008, 10.97, 0.07, 0.24, frame)
+            face(0.157, 3.981, 10.95, 0.015, 0.26, brass, iron)
+          }
           if (k === 0 || rand() < 0.32) {
-            let tint = [0x93201d, 0x163428, 0x34313a][k]
+            let tint = [0x93201d, 0x163428, 0x34313a, 0x1a2539, 0x78271b, 0x405548][k]
             face(0.83, 3.47, 10.75, 0.09, 1.9, tint, stone, 0.31)
             face(1.72, 3.06, 10.75, 0.27, 0.07, tint)
             face(1.76, 2.96, 10.75, 0.022, 0.018, brass)
@@ -361,7 +406,50 @@ export async function createWorld(canvas) {
           )
         }
         if (rand() < 0.52) face(-2, h + 7, 1.27, 2, 0.72, 0x9e765d)
-        if (Math.abs(x) < 55 && Math.abs(z) < 55) {
+        if (close) {
+          for (let side of [-1, 1]) {
+            detail(side * 5.395, 0.044, 2.16, 0.23, 4.15, 0.37, cream, stone, trim)
+            for (let h of [0.26, 0.55, 3.72, 3.885])
+              detail(side * 5.395, 0.074, h, 0.365, 0.109, 0.456, cream)
+          }
+          // Cast-iron balcony flower boxes break the repeated stone courses.
+          if (cafe || rand() > 0.49) {
+            const offset = cafe ? -2.44 : rand() * 6 - 3
+            detail(offset, 1.018, 4.86, 2.31, 0.238, 0.338, 0x232721, iron)
+            detail(offset, 1.04, 4.974, 2.38, 0.046, 0.39, 0x524432, iron)
+            for (let j = 0; j < 15; j++) {
+              const u = offset + rand() * 2.14 - 1.07
+              const y = 5.02 + rand() * 0.218
+              add(
+                plane,
+                planterLeaf,
+                x + sx * 1.14 + sz * u,
+                y,
+                z + sz * 1.14 - sx * u,
+                0.65,
+                0.65,
+                1,
+                0x777d42,
+                a,
+                0.13,
+                rand() * PI,
+              )
+              for (let l = 0; l < 3; l++) {
+                const col = l === 0 && j % 5 === 0 ? 0xfff1d9 : [0x932221, 0xc42b34, 0xe35d4d][l]
+                detail(
+                  u + 0.09 * l,
+                  1.22 + rand() * 0.071,
+                  y + rand() * 0.134,
+                  0.068,
+                  0.061,
+                  0.055,
+                  col,
+                  stone,
+                  blossoms,
+                )
+              }
+            }
+          }
           for (let y of [4.34, 4.34 + h * 0.5]) {
             face(0.51, y, 10.99, 0.12, 0.94, cream)
             face(0.94, y + 0.82, 11, 0.055, 0.062, ink, iron)
@@ -430,56 +518,11 @@ export async function createWorld(canvas) {
     box(0, 139, center, 1.5, 14, 1.5, 0x4e3e34)
   }
   tower()
-  const leaf = picture(256, 256, (c) => {
-    for (let i = 0; i < 820; i++) {
-      const a = rand() * PI * 2,
-        r = Math.sqrt(rand()) * 116
-      c.fillStyle = ['#657039', '#a89842', '#7b8531', '#3c4b26', '#ca9243'][Math.floor(rand() * 5)]
-      c.beginPath()
-      c.ellipse(128 + r * Math.sin(a), 128 + r * Math.cos(a), 2 + rand() * 4, 1.5 + rand() * 2, a, 0, 7)
-      c.fill()
-    }
-  })
-  const leaves = new T.MeshLambertMaterial({ map: leaf, alphaTest: 0.45, side: T.DoubleSide })
   const wind = { value: 0 }
-  leaves.onBeforeCompile = (s) => {
-    s.uniforms.seconds = wind
-    s.vertexShader =
-      'uniform float seconds;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-    #include <begin_vertex>
-    transformed.x+=.035*uv.y*sin(seconds*1.3+instanceMatrix[3].x+uv.y*2.);
-   `,
-      )
-  }
-  function tree(x, z) {
-    streetFurniture.push({ x, z })
-    add(pole, stone, x, 2.5, z, 0.16, 5, 0.16, 0x48382b)
-    for (let k = 0; k < 7; k++) {
-      const dx = Math.cos(k * 2.4) * 1.46,
-        dz = Math.sin(k * 2.4) * 1.46,
-        y = 4.3 + rand() * 3.1
-      beam(v(x, 2.45, z), v(x + dx, y, z + dz), 0.099, 0x493c30, stone)
-      for (let j = 0; j < 5; j++)
-        add(
-          plane,
-          leaves,
-          x + dx + rand() - 0.5,
-          y + rand() * 1.8,
-          z + dz + rand() - 0.5,
-          3.68,
-          4.1,
-          1,
-          0xffffff,
-          rand() * PI,
-          rand() * 2 - 1,
-          rand() * 3,
-        )
-    }
-    add(plane, shadow, x, 0.144, z, 4, 4, 1, 0xffffff, 0, -PI / 2)
-  }
+  const tree = makeTrees({ maps, wind, add, plane, shadow, rand, streetFurniture })
+  const finial = new T.SphereGeometry(1, 10, 6)
+  const lantern = new T.CylinderGeometry(1, 0.75, 1, 6)
+  const crown = new T.CylinderGeometry(0.26, 1, 1, 6)
   function lamp(x, z) {
     streetFurniture.push({ x, z })
     for (let [y, r, h] of [
@@ -493,23 +536,51 @@ export async function createWorld(canvas) {
       [4.734, 0.061, 0.18],
     ])
       add(pole, iron, x, y, z, r, h, r, 0x24282a)
-    add(pole, glow, x, 4.1, z, 0.207, 0.62, 0.207)
+    add(lantern, glow, x, 4.1, z, 0.224, 0.61, 0.224)
+    add(crown, iron, x, 4.58, z, 0.302, 0.23, 0.302, ink)
+    add(finial, iron, x, 4.77, z, 0.09, 0.122, 0.09, 0x443623)
+    for (let [y, r, h] of [
+      [0.178, 0.231, 0.088],
+      [0.252, 0.203, 0.076],
+      [0.607, 0.172, 0.038],
+      [0.785, 0.178, 0.053],
+      [0.91, 0.129, 0.07],
+      [1.146, 0.102, 0.046],
+      [3.35, 0.086, 0.08],
+      [4.414, 0.262, 0.039],
+    ]) {
+      add(pole, iron, x, y, z, r, h, r, 0x302d25)
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI * 0.25
+      add(
+        pole,
+        iron,
+        x + Math.cos(a) * 0.143,
+        0.494,
+        z + Math.sin(a) * 0.143,
+        0.021,
+        0.556,
+        0.021,
+        0x37332d,
+      )
+    }
     for (let a of [-1, 1])
       for (let b of [-1, 1]) box(x + 0.152 * a, 4.1, z + 0.152 * b, 0.038, 0.62, 0.038, ink)
     for (let i = 0; i < 2; i++) add(plane, aureole, x, 4.1, z, 2.8, 2.8, 1, 0xffffff, (i * PI) / 2)
-    add(plane, shadow, x, 0.143, z, 1.6, 1.6, 1, 0xffffff, 0, -PI / 2)
+    add(plane, shadow, x, 0.143, z, 1.84, 1.84, 1, 0xffffff, 0, -PI / 2)
   }
   for (let a of [0, PI / 2])
     for (let j of [-64, 0, 64]) {
       const place = (x, z, fn) => (a ? fn(z, j + x) : fn(j + x, z))
       for (let i = -100; i < 104; i += 4) {
         if (Math.abs(i % 64) < 11 || Math.abs(i % 64) > 53) continue
-        place(0, i, (x, z) => box(x, 0.004, z, 0.105, 0.008, 1.7, 0xc7bb9c, stone, a))
+        place(0, i, (x, z) => box(x, 0.004, z, 0.105, 0.008, 1.7, 0xc7bb9c, roadPaint, a))
       }
       for (let s of [-1, 1])
         for (let i of [-64, 0, 64]) {
           for (let k = -5; k <= 5; k++)
-            place(k, i + s * 8, (x, z) => box(x, 0.006, z, 0.46, 0.009, 2.43, 0xd2c9b1, stone, a))
+            place(k, i + s * 8, (x, z) => box(x, 0.006, z, 0.46, 0.009, 2.43, 0xd2c9b1, roadPaint, a))
           for (let side of [-1, 1]) {
             place(side * 6.54, i + s * 10.93, lamp)
             place(side * 7.16, i + s * 20, tree)
@@ -569,35 +640,33 @@ export async function createWorld(canvas) {
       box(x - 4 * sx, h + 1.4, z - 4 * sz, 1.35, 2.8, 2, 0x8e7360, stone, angle)
     }
   }
-  const disk = new T.Sprite(
-    new T.SpriteMaterial({
-      map: radial,
-      color: 0xffb556,
-      blending: T.AdditiveBlending,
-      transparent: true,
-      opacity: 0.93,
-      fog: false,
-      depthWrite: false,
-    }),
-  )
-  disk.position.set(-17, 24, -211)
-  disk.scale.set(107, 98, 1)
-  scene.add(disk)
-  const sunCore = disk.clone()
-  sunCore.material = disk.material.clone()
-  sunCore.material.color.set(0xfff3c4)
-  sunCore.scale.set(13, 13, 1)
-  scene.add(sunCore)
   batch()
-  const hero = createThief(portrait)
+
+  // The sky supplies ambient light. Polished surfaces should also reflect the
+  // windows, trees and opposite side of the road. Build one local light probe
+  // from the static street, before any moving objects are added.
+  const probe = new T.WebGLCubeRenderTarget(128, { type: target.texture.type })
+  const probeCamera = new T.CubeCamera(0.25, 92, probe)
+  probeCamera.position.set(coupe.x * 0.4, 1.82, coupe.z - 1)
+  const baseRoad = new T.MeshBasicMaterial({ map: textures[2], color: 0x75797d })
+  road.material = baseRoad
+  probeCamera.update(renderer, scene)
+  road.material = asphalt
+  baseRoad.dispose()
+  glass.envMap = iron.envMap = asphalt.envMap = probe.texture
+  glass.needsUpdate = iron.needsUpdate = true
+  const hero = createThief(portrait, maps)
   scene.add(hero.root)
   const wander = pedestrians(scene, portrait, shadow)
-  const cast = walkingShadow(scene, renderer, hero.root)
+  const cast = walkingShadow(scene, renderer, hero.root, sun)
   const contact = new T.Mesh(plane, shadow)
   contact.rotation.x = -PI / 2
   contact.scale.set(1.31, 1.03, 1)
   scene.add(contact)
   const car = grandTourer()
+  car.root.traverse((part) => {
+    if (part.material?.metalness > 0.38) part.material.envMap = probe.texture
+  })
   scene.add(car.root)
   const shade = new T.Mesh(plane, shadow)
   shade.scale.set(4.2, 8.6, 1)
@@ -631,30 +700,32 @@ export async function createWorld(canvas) {
     traffic.push(r)
   }
   const props = []
-  const board = new T.BoxGeometry(2.14, 0.22, 0.095),
+  const board = new RoundedBoxGeometry(2.14, 0.22, 0.095, 1, 0.014),
     leg = new T.BoxGeometry(0.105, 0.86, 0.13)
   const stripes = picture(256, 32, (c) => {
-    c.fillStyle = '#fff5dd'
+    c.fillStyle = '#bfb097'
     c.fillRect(0, 0, 256, 32)
-    c.fillStyle = '#c53820'
+    c.fillStyle = '#94291e'
     c.transform(1, 0, -0.55, 1, 0, 0)
     for (let i = 0; i < 300; i += 54) c.fillRect(i, 0, 27, 32)
   })
-  const warning = mat({ map: stripes })
+  const warning = weather(mat({ map: stripes, roughness: 0.73 }), maps, 1.34)
+  const foot = new T.BoxGeometry(0.169, 0.091, 0.7)
+  const footMaterial = weather(mat({ color: 0x44403a, roughness: 0.68, metalness: 0.45 }), maps)
+  const bolt = new T.SphereGeometry(0.033, 6, 4)
+  const boards = [],
+    supports = []
+  for (let i of [-1, 1]) {
+    const y = 0.68 + i * 0.14
+    boards.push(board.clone().translate(0, y, 0))
+    supports.push(
+      foot.clone().translate(i * 0.79, 0.053, -0.089),
+      leg.clone().translate(i * 0.79, 0.43, -0.11),
+    )
+    for (let side of [-1, 1]) supports.push(bolt.clone().translate(side * 0.79, y, 0.041))
+  }
   function barrier(x, z, yaw, solid = false) {
-    const r = new T.Group()
-    for (let i of [-1, 1]) {
-      const top = new T.Mesh(board, warning)
-      top.position.y = 0.68 + i * 0.14
-      r.add(top)
-      const p = new T.Mesh(leg, stone)
-      p.position.set(i * 0.79, 0.43, -0.11)
-      r.add(p)
-    }
-    r.position.set(x, 0, z)
-    r.rotation.y = yaw
-    scene.add(r)
-    props.push({ r, x, z, yaw, solid, active: true })
+    props.push({ r: new T.Object3D(), x, z, yaw, solid, active: true })
   }
   for (let s of [-1, 1]) {
     barrier(s * 4.5, -28, 0)
@@ -662,6 +733,30 @@ export async function createWorld(canvas) {
     barrier(s * 32, 4, PI / 2)
   }
   for (let i = -4; i <= 4; i++) barrier(0, 0, 0, true)
+  // Keep independent obstacle motion, with three shared draws for all barricades.
+  const blocks = [
+    new T.InstancedMesh(mergeGeometries(boards), warning, props.length),
+    new T.InstancedMesh(mergeGeometries(supports), footMaterial, props.length),
+    new T.InstancedMesh(plane, shadow, props.length),
+  ]
+  for (const batch of blocks) {
+    batch.frustumCulled = false
+    batch.receiveShadow = batch.material !== shadow
+    scene.add(batch)
+  }
+  function syncBlocks() {
+    props.forEach(({ r }, i) => {
+      r.updateMatrix()
+      blocks[0].setMatrixAt(i, r.matrix)
+      blocks[1].setMatrixAt(i, r.matrix)
+      o.position.set(r.position.x, 0.018, r.position.z)
+      o.rotation.set(-PI / 2, r.rotation.y, 0, 'YXZ')
+      o.scale.set(3.03, 1.34, 1).multiplyScalar(1 / (1 + r.position.y))
+      o.updateMatrix()
+      blocks[2].setMatrixAt(i, o.matrix)
+    })
+    for (const mesh of blocks) mesh.instanceMatrix.needsUpdate = true
+  }
   const beacon = new T.Group()
   for (let i of [-1, 1]) {
     const post = new T.Mesh(new T.BoxGeometry(0.16, 6, 0.16), basic({ color: 0xffcf70 }))
@@ -677,7 +772,7 @@ export async function createWorld(canvas) {
     }
     let n = -4
     for (let p of props) {
-      p.r.visible = p.active = true
+      p.active = true
       p.flying = false
       if (p.solid) {
         const b = job.block
@@ -689,6 +784,7 @@ export async function createWorld(canvas) {
       p.r.position.set(p.x, 0, p.z)
       p.r.rotation.set(0, p.yaw, 0)
     }
+    syncBlocks()
     beacon.position.set(job.exit.x, 0, job.exit.z)
     beacon.rotation.y = job.exit.x ? PI / 2 : 0
   }
@@ -719,7 +815,7 @@ export async function createWorld(canvas) {
     )
     car.root.rotation.y = -state.auto.yaw
     car.body.rotation.z = T.MathUtils.damp(car.body.rotation.z, state.steer * state.speed * 0.003, 6, dt)
-    car.back.color.set(state.brake ? 0xff7b42 : 0xff2810)
+    car.back.color.set(state.brake ? 0xff6135 : 0xff2810).multiplyScalar(state.brake ? 5.4 : 1.41)
     car.wheels.forEach((w) => (w.rotation.x -= (state.speed * dt) / 0.352))
     traffic.forEach((r, i) => {
       const dir = i % 2 ? 1 : -1
@@ -727,8 +823,10 @@ export async function createWorld(canvas) {
       r.position.set(u, 0, (i < 2 ? -64 : 64) + dir * 2.5)
       r.rotation.y = (-dir * PI) / 2
     })
+    let changed = false
     for (let p of props)
       if (p.flying) {
+        changed = true
         p.r.position.addScaledVector(p.velocity, dt)
         p.velocity.y -= 15 * dt
         p.r.rotation.x += dt * 5
@@ -740,6 +838,7 @@ export async function createWorld(canvas) {
           p.flying = false
         }
       }
+    if (changed) syncBlocks()
   }
   let quality = 1,
     reflect = true
@@ -748,11 +847,12 @@ export async function createWorld(canvas) {
     let w = innerWidth,
       h = innerHeight
     const ratio = Math.min(devicePixelRatio, 1.6, Math.sqrt(1600000 / (w * h))) * scale
-    renderer.setSize(Math.floor(w * ratio), Math.floor(h * ratio), false)
+    renderer.setSize(Math.max(1, Math.floor(w * ratio)), Math.max(1, Math.floor(h * ratio)), false)
     renderer.getDrawingBufferSize(screen.value)
+    lens.resize(screen.value.x, screen.value.y, scale)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    target.setSize(Math.floor(w * ratio * 0.45), Math.floor(h * ratio * 0.45))
+    target.setSize(Math.max(1, Math.floor(w * ratio * 0.45)), Math.max(1, Math.floor(h * ratio * 0.45)))
     reflect = scale > 0.66
     wet.value = reflect ? 1 : 0
   }
@@ -771,7 +871,7 @@ export async function createWorld(canvas) {
       renderer.setRenderTarget(null)
     }
     cast()
-    renderer.render(scene, camera)
+    lens.draw(scene)
   }
   return { camera, render, setup, tick, props, traffic, streetFurniture, resize, renderer, hero }
 }

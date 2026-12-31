@@ -64,7 +64,7 @@ export function createFollow() {
     const lift = clamp(-sin(tilt) * radius, -0.81, 1.77)
     const origin = height + 1.18
     const yaw = p.yaw,
-      side = 0.41 * wide,
+      side = 0.54 * wide,
       back = cos(tilt) * radius
     const dx = -sin(yaw) * back + cos(yaw) * side,
       dz = cos(yaw) * back + sin(yaw) * side
@@ -76,7 +76,7 @@ export function createFollow() {
     position.set(p.x + dx * blend, origin + lift * blend + rise, p.z + dz * blend)
     cam.position.copy(position)
     cam.rotation.set(-Math.atan2(lift * blend + rise - 0.13 * close, back * blend + 0.04), -yaw, 0, 'YXZ')
-    const fov = 62 + run * 4 + close * 13 + 3 * (1 - wide)
+    const fov = 58 + run * 8 + close * 13 + 3 * (1 - wide)
     if (Math.abs(cam.fov - fov) > 0.025) {
       cam.fov = fov
       cam.updateProjectionMatrix()
