@@ -3,7 +3,7 @@
 //   32 [ticket, width, height, bytes]   34 [ticket, bytes]   bytes: the count, the address and its high word
 //   33 [ticket, text length, ...text]   35 [ticket, text length, ...text]
 // push(kind, words, bytes): bytes is the whole file or picture. The app gets its address after the other words.
-export function assets(push, memory, device) {
+export function assets(push, memory, device, requestFile = globalThis.fetch.bind(globalThis)) {
   const encoder = new TextEncoder()
   const decoder = new TextDecoder()
   const premultiplyNames = ['none', 'premultiply', 'default']
@@ -61,7 +61,7 @@ export function assets(push, memory, device) {
   function get(ticket, url, options) {
     const controller = new AbortController()
     running.set(ticket, controller)
-    return fetch('./assets/' + url + '?v=5b4d58cac5f9', { ...options && JSON.parse(options), signal: controller.signal })
+    return requestFile('./assets/' + url + '?v=1c17d7243833', { ...options && JSON.parse(options), signal: controller.signal })
   }
   // file: the bytes of the picture, or nothing when the url has it. r188 applies the color profile of a picture inside a file.
   async function image(ticket, premultiplyCode, orientation, url, options, file) {

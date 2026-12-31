@@ -1,5 +1,5 @@
-import {inputKind} from './input-host.js?v=5b4d58cac5f9'
-import {cue,soundState,audioLayout,announcement} from './soundscape.js?v=5b4d58cac5f9'
+import {inputKind} from './input-host.js?v=1c17d7243833'
+import {cue,soundState,audioLayout,announcement} from './soundscape.js?v=1c17d7243833'
 
 const $=id=>document.getElementById(id)
 export const points=n=>Math.floor(n).toLocaleString('en-US')+' pts'

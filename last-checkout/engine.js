@@ -1,19 +1,15 @@
-import { open, featureBits } from './app.js?v=5b4d58cac5f9'
-import { adapterRecord } from './adapter.js?v=5b4d58cac5f9'
-import { executor } from './exec.js?v=5b4d58cac5f9'
-import { assets } from './assets/index.js?v=5b4d58cac5f9'
+import { open, featureBits } from './app.js?v=1c17d7243833'
+import { adapterRecord } from './adapter.js?v=1c17d7243833'
+import { executor } from './exec.js?v=1c17d7243833'
+import { assets } from './assets/index.js?v=1c17d7243833'
+import { marketBytes, lcm } from './market-format.js?v=1c17d7243833'
+import { prepareMaterials, PixelBudget } from './loading.js?v=1c17d7243833'
 
 const nextPaint = () => new Promise(resolve => requestAnimationFrame(resolve))
-const maxBytes = 32 * 1024 * 1024
 export async function unpack(raw) {
-  let model = raw
-  if (new Uint8Array(raw)[0] === 31) {
-    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
-    model = await new Response(stream).arrayBuffer()
-  }
-  if (model.byteLength > maxBytes || model.byteLength < 8 || model.byteLength%4) throw Error('Invalid market file')
+  const model=await marketBytes(raw)
   const data = new Uint32Array(model)
-  if(data[0]!==0x4c434d31 || data[1]<1 || data[1]>512)throw Error('Incomplete market file')
+  if(data[0]!==lcm || data[1]<1 || data[1]>512)throw Error('Incomplete market file')
   const parts = []
   let i=2
   for(let n=0;n<data[1];n++){
@@ -27,10 +23,13 @@ export async function unpack(raw) {
   return parts
 }
 
-async function upload(app,progress){
-  const response=await fetch('./assets/bell.lcm?v=5b4d58cac5f9')
+async function market(signal){
+  const response=await fetch('./assets/bell.lcm?v=1c17d7243833',{signal})
   if(!response.ok)throw Error('Could not download the store')
-  const parts=await unpack(await response.arrayBuffer())
+  return unpack(await response.arrayBuffer())
+}
+
+async function upload(app,parts,progress){
   const bytes=Math.max(...parts.map(part=>part.src.byteLength))
   const wasm=app.wasm
   const ptr=wasm.blood_alloc(bytes,16)>>>0
@@ -40,7 +39,7 @@ async function upload(app,progress){
     for(const [index,{role,id,v,t,c,src}]of parts.entries()){
       new Uint8Array(app.memory.buffer,ptr,src.length).set(src)
       wasm.load_part(app.handle,role,id,v,t,c,ptr,src.length/4)
-      if(performance.now()-last>30){
+      if(performance.now()-last>17){
         progress('Filling the shelves…',32+36*index/parts.length)
         await nextPaint()
         last=performance.now()
@@ -62,23 +61,44 @@ export async function createEngine(canvas,quality,progress,failure){
     console.error(problem)
     failure(problem)
   }
+  const budget=new PixelBudget()
   const physical=()=> {
+    const scale=budget.scale
     const cap=[920000,1710000,3140000][quality]
     const resolution=Math.min(devicePixelRatio, Math.sqrt(cap/(innerWidth*innerHeight)), device.limits.maxTextureDimension2D / Math.max(innerWidth,innerHeight))
     return [Math.max(32,Math.round(innerWidth*resolution*scale)), Math.max(32,Math.round(innerHeight*resolution*scale))]
   }
-  let scale=1,size=physical(),changed=false,avg=16.7,history=0
+  let size=physical(),changed=false
   const onResize=()=>{changed=true}
   progress('Loading the night shift…',14)
-  const app=await open(...size,0,performance.now(),featureBits(device))
+  const controller=new AbortController()
+  const signal=controller.signal
+  const timeout=setTimeout(()=>controller.abort(),60000)
+  let app,parts,fetchMaterial
+  try{
+    const module=open(...size,0,performance.now(),featureBits(device))
+    const geometry=market(signal).catch(error=>({error}))
+    fetchMaterial=prepareMaterials(signal)
+    app=await module
+    progress('Unpacking the market…',26)
+    parts=await geometry
+    if(parts.error)throw parts.error
+  }catch(error){
+    clearTimeout(timeout)
+    controller.abort()
+    app?.dispose()
+    device.destroy()
+    throw error
+  }
   const {wasm,handle}=app
   app.push(30,adapterRecord(adapter,device))
   let pending=0,loaded=0
   const loader=assets((kind,words,bytes)=>{
+    if(disposed)return
     if(kind===32||kind===34) {loaded++;pending--}
     if(kind===33||kind===35)fatal('A material failed to load. Check your connection and try again.')
     app.push(kind,words,bytes)
-  },app.memory,device)
+  },app.memory,device,fetchMaterial)
   const requests=(ptr,count)=>{
     const words=new Uint32Array(app.memory.buffer,ptr,count)
     let offset=0
@@ -92,11 +112,20 @@ export async function createEngine(canvas,quality,progress,failure){
   device.onuncapturederror=e=>exec.fault(e.error)
   device.lost.then(info=>{if(!disposed && info.reason!=='destroyed')fatal('The graphics device disconnected. Reload to reopen the market.')})
   const uiPtr=wasm.blood_alloc(256,16)>>>0
-  if(!uiPtr)throw Error('Cannot allocate the HUD')
+  if(!uiPtr){
+    clearTimeout(timeout)
+    controller.abort()
+    app.dispose()
+    exec.dispose()
+    device.destroy()
+    throw Error('Cannot allocate the HUD')
+  }
   const hud=new Float32Array(64)
   const close=()=>{
     if(disposed)return
     disposed=true
+    clearTimeout(timeout)
+    controller.abort()
     removeEventListener('resize',onResize)
     wasm.blood_free(uiPtr,256)
     app.dispose()
@@ -117,8 +146,9 @@ export async function createEngine(canvas,quality,progress,failure){
     if(problem)throw problem
   }
   try{
-    progress('Unpacking the market…',30)
-    await upload(app,progress)
+    progress('Filling the shelves…',31)
+    await upload(app,parts,progress)
+    parts=null
     // Skip the initial reflective material pass on the low-power preset too.
     if(quality===0)wasm.new_shift(handle,1,1,0)
     progress('Warming the lamps…',70)
@@ -134,36 +164,27 @@ export async function createEngine(canvas,quality,progress,failure){
     progress('Unlocking checkout…',94)
     await draw(performance.now())
     await device.queue.onSubmittedWorkDone()
+    clearTimeout(timeout)
+    if(problem)throw problem
   }catch(error){close();throw error}
   addEventListener('resize',onResize)
   return {
     close,
     start(code,night,settings){
-      scale=1
+      budget.reset()
       quality=settings.quality
       changed=true
-      history=0
-      avg=16.7
       wasm.new_shift(handle,code,night,quality+(settings.calm?4:0))
     },
+    due: now=>exec.due(now),
     async frame(now,delta,input){
       if(disposed)throw Error('Renderer closed')
-      if(!exec.due(now))return null
       const {drive,turn,brake,take,flash,pan,lift,command}=input
       wasm.controls(handle,delta,drive,turn,Number(brake),Number(take),Number(flash),pan,lift,command,uiPtr,64)
       hud.set(new Float32Array(app.memory.buffer,uiPtr,64))
       await draw(now)
       // Adjust the number of shaded pixels slowly, only during live play.
-      if(delta>0.002 && delta<0.10 && (hud[0]===1||hud[0]===5)){
-        avg=avg*.93+delta*70
-        if(++history>=90){
-          history=0
-          const previous=scale
-          if(avg>24)scale=Math.max(.67,scale-.09)
-          if(avg<17.9)scale=Math.min(1,scale+.045)
-          if(scale!==previous)changed=true
-        }
-      }
+      if((hud[0]===1||hud[0]===5)&&budget.step(delta))changed=true
       return hud
     }
   }

@@ -1,7 +1,7 @@
-import {createEngine} from './engine.js?v=5b4d58cac5f9'
-import {inputKind,resetInput,bindInput,readInput} from './input-host.js?v=5b4d58cac5f9'
-import {stock,display,newHud,duration,points} from './hud.js?v=5b4d58cac5f9'
-import {ambient,cue,unlock,mix,disposeSound,farewell} from './soundscape.js?v=5b4d58cac5f9'
+import {createEngine} from './engine.js?v=1c17d7243833'
+import {inputKind,resetInput,bindInput,readInput} from './input-host.js?v=1c17d7243833'
+import {stock,display,newHud,duration,points} from './hud.js?v=1c17d7243833'
+import {ambient,cue,unlock,mix,disposeSound,farewell} from './soundscape.js?v=1c17d7243833'
 
 const $=id=>document.getElementById(id)
 const icon=name=>'<svg class="icon" aria-hidden="true"><use href="#ic-'+name+'"/></svg>'
@@ -331,7 +331,7 @@ async function start(){
  menuText()
  try{
     if(!engine){
-      manifest??=fetch('./store.json?v=5b4d58cac5f9').then(r=>r.json())
+      manifest??=fetch('./store.json?v=1c17d7243833').then(r=>r.json())
       initializing??=createEngine(game,db.quality,progress,fail)
       const [instance,store]=await Promise.all([initializing,manifest])
       engine=instance
@@ -359,6 +359,7 @@ async function tick(now){
  if(scene!=='game'||pendingFrame)return
  pendingFrame=true
  try{
+    if(!engine.due(now))return
     const delta=last===0?0:Math.max(0,(now-last)/1000)
     last=now
     const input=readInput(Math.min(delta,.12))
