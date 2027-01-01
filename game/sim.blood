@@ -20,10 +20,10 @@ priv struct Shift {
     px: f64, pz: f64, yaw: f64, vx: f64, vz: f64, steer: f64
     speed: f64, lean: f64, drift: f64, sliding: bool, dash: f64, impact: f64, roll: f64
     cam: f64, lift: f64, arm: f64, shoulder: f64, pan: f64, glance: f64, look: f64
-    nav: Vec<Point>, cost: Vec<f64>, dest: Point, rethink: f64,
-    mx: f64, mz: f64, myaw: f64, stalk: f64, freeze: f64, pulse: f64, charge: f64
+    origin: Point, rethink: f64,
+    mx: f64, mz: f64, myaw: f64, stalk: f64, pulse: f64, charge: f64
     total: u64, chain: u64, maxChain: u64, combo: f64, boostCount: u64, mistakes: u64
-    warning: f64, shown: bool, grace: f64, ward: f64
+    warning: f64, shown: bool, rush: f64, ward: f64
     circuit: u64, outage: f64
     event: u64, signal: u64, detail: u64, age: f64, near: u64, closest: u64, bill: u64
 }
@@ -67,10 +67,10 @@ priv fn shift(code: u64, night: u64) -> Shift {
         px: -0.5, pz: 21.65, yaw: 0.29, vx: 0.0, vz: 0.0, steer: 0.0,
         speed: 0.0, lean: 0.0, drift: 0.0, sliding: false, dash: 0.0, impact: 0.0, roll: 0.0,
         cam: 0.29, lift: 0.0, arm: 4.25, shoulder: 0.273, pan: 0.0, glance: 0.0, look: 0.0,
-        nav: nodes(), cost: paths(), dest: Point { x: 0.0, z: 0.0 }, rethink: 0.0,
-        mx: 0.0, mz: 0.0, myaw: 0.0, stalk: 0.0, freeze: 2.4, pulse: 0.0, charge: 1.0,
+        origin: Point { x: 0.0, z: 0.0 }, rethink: 0.0,
+        mx: 0.0, mz: 0.0, myaw: 0.0, stalk: 0.0, pulse: 0.0, charge: 1.0,
         total: 0, chain: 0, maxChain: 0, combo: 0.0, boostCount: 0, mistakes: 0,
-        warning: 0.0, shown: false, grace: 0.0, ward: 0.0,
+        warning: 0.0, shown: false, rush: 0.0, ward: 0.0,
         circuit: 9, outage: 10.0,
         event: 0, signal: 0, detail: 0, age: 0.0, near: NONE, closest: 2, bill: 0
     }
@@ -149,7 +149,6 @@ priv fn ring(mut s: Shift) {
     s.arm = 4.25
     if s.slip < 2 {
         s.slip = s.slip + 1
-        s.freeze = 2.6
         s.timer = s.timer + 8.0
         let round = s.slip
         ping(mut s,4,round)
@@ -190,7 +189,6 @@ priv fn grab(mut s: Shift) {
     s.total = s.total + 150*s.chain
     if s.speed > 7.0 { s.total = s.total + 75 }
     s.charge = (s.charge + 0.28).min(1.0)
-    s.freeze = s.freeze.max(1.5)
     ping(mut s,3,id)
     goals(mut s)
 }
@@ -304,37 +302,12 @@ priv fn clear(s: Shift, x: f64, z: f64, tx: f64, tz: f64, radius: f64, height: f
     }
     true
 }
-priv fn path(s: Shift) -> Point {
-    let pos = Point { x: s.px, z: s.pz.min(20.0) }
-    if clear(s,s.mx,s.mz,pos.x,pos.z,0.36,0.0) { return pos }
-    let dest = pos
-    let best = 99999.0
-    let from: Vec<u64> = []
-    let to: Vec<u64> = []
-    let n = s.nav.len()
-    for i: u64 in 0..n {
-        let p = s.nav[i]
-        if clear(s,s.mx,s.mz,p.x,p.z,0.36,0.0) { from.push(i) }
-        if clear(s,pos.x,pos.z,p.x,p.z,0.36,0.0) { to.push(i) }
-    }
-    for i: u64 in 0..from.len() {
-        let a = s.nav[from[i]]
-        let dist = sq(a.x-s.mx,a.z-s.mz).sqrt()
-        if dist < 0.11 { continue }
-        for j: u64 in 0..to.len() {
-            let b = s.nav[to[j]]
-            let value = dist+s.cost[from[i]*n+to[j]]+sq(b.x-pos.x,b.z-pos.z).sqrt()
-            if value < best { best = value; dest = a }
-        }
-    }
-    dest
-}
 // The shopping order stays deterministic. The apparition only takes a physical
 // position at the end of the warning, never on the frame that power goes out.
 priv fn disperse(mut s: Shift) {
     s.warning = 0.0
     s.shown = false
-    s.grace = 0.0
+    s.rush = 0.0
     s.rethink = 0.0
 }
 priv fn windup(s: Shift) -> f64 {
@@ -344,18 +317,18 @@ priv fn windup(s: Shift) -> f64 {
 // exterior wall, in a lit refuge or directly on top of a fast-moving trolley.
 priv fn emerge(mut s: Shift) -> bool {
     let hand = if (s.rng % 2) == 0 { -1.0 } else { 1.0 }
-    // Try three distances within the camera cone before looking outside it.
+    // Try four distances within the camera cone before looking outside it.
     // Exact axial rays catch narrow passages between a pallet and a shutter.
     let axis = if s.cam.cos().abs() >= s.cam.sin().abs() {
         if s.cam.cos() >= 0.0 { 0.0 } else { 3.14159265 }
     } else if s.cam.sin() >= 0.0 { 1.57079633 } else { -1.57079633 }
-    for pass: u64 in 0..6 {
-        let j = pass%3
-        let radius = if j == 0 { 5.9+s.speed.min(11.0)*0.51 } else if j == 1 { 5.45 } else { 3.65 }
-        let count: u64 = if pass < 3 { 6 } else { 16 }
+    for pass: u64 in 0..8 {
+        let j = pass%4
+        let radius = if j == 0 { 5.9+s.speed.min(11.0)*0.51 } else if j == 1 { 5.45 } else if j == 2 { 3.65 } else { 1.95 }
+        let count: u64 = if pass < 4 { 6 } else { 16 }
         for k: u64 in 0..count {
             let side = if k%2 == 0 { hand } else { -hand }
-            let bearing = if pass < 3 {
+            let bearing = if pass < 4 {
                 if k == 5 { axis } else if k == 4 { s.cam }
                 else { s.cam + side*(0.17+(k/2).to_f64()*0.31) }
             } else if k < 3 {
@@ -372,7 +345,8 @@ priv fn emerge(mut s: Shift) -> bool {
             s.myaw = std.f64.atan2(s.px-tx,s.pz-tz)
             s.shown = true
             s.warning = 0.0
-            s.grace = 0.82
+            s.origin = Point { x: tx, z: tz }
+            s.rush = 0.0
             s.rethink = 0.0
             return true
         }
@@ -381,53 +355,34 @@ priv fn emerge(mut s: Shift) -> bool {
 }
 priv fn chase(mut s: Shift, dt: f64) {
     s.charge = (s.charge + dt*0.083).min(1.0)
-    s.freeze = (s.freeze-dt).max(0.0)
     s.ward = (s.ward-dt).max(0.0)
     if !isDark(s,s.px,s.pz) || s.ward > 0.0 {
         disperse(mut s)
         return
     }
-    if !s.shown {
-        if s.warning == 0.0 { s.rng = (s.rng*48271) % 2147483647 }
-        let lead = windup(s)
-        s.warning = (s.warning + dt).min(lead)
-        s.rethink = s.rethink - dt
-        if s.warning >= lead && s.rethink <= 0.0 {
-            if !emerge(mut s) { s.rethink = 0.14 }
-        }
-        return
+    if s.warning == 0.0 { s.rng = (s.rng*48271) % 2147483647 }
+    let lead = windup(s)
+    s.warning = (s.warning + dt).min(lead)
+    s.rethink = s.rethink - dt
+    if s.warning >= lead && s.rethink <= 0.0 {
+        if !emerge(mut s) { s.rethink = 0.14 }
     }
-    let distance = sq(s.px-s.mx,s.pz-s.mz).sqrt()
-    if distance > 20.5 {
-        disperse(mut s)
-        s.ward = 1.0
-        return
-    }
-    s.grace = (s.grace-dt).max(0.0)
-    if s.freeze > 0.0 { return }
-    let penalty = (s.night.to_f64()-1.0).min(7.0)*0.24
-    let speed = if s.phase == BONUS { 5.28 } else { 3.05 + s.slip.to_f64()*0.69 + penalty }
-    let pace = speed*(1.0 - s.grace*0.86)
-    s.rethink = s.rethink-dt
-    if s.rethink <= 0.0 || sq(s.dest.x-s.mx,s.dest.z-s.mz) < 0.0025 {
-        s.dest = path(s)
-        s.rethink = 0.24
-    }
-    let dx = s.dest.x-s.mx
-    let dz = s.dest.z-s.mz
-    let frac = (dt*pace/sq(dx,dz).sqrt().max(0.0001)).min(1.0)
-    s.mx = s.mx + dx*frac
-    s.mz = s.mz + dz*frac
-    // Shelters stay safe from both sides. If the pursuit line crosses
-    // the edge of a lit department or an emergency pool, break contact.
-    if !isDark(s,s.mx,s.mz) {
-        disperse(mut s)
-        s.ward = 1.0
-        return
-    }
-    s.stalk = s.stalk+dt*pace
-    s.myaw = s.myaw + wrapAngle(std.f64.atan2(dx,dz)-s.myaw)*(dt*12.0).min(1.0)
-    if s.grace <= 0.0 && distance < 1.13 && clear(s,s.mx,s.mz,s.px,s.pz,0.08,0.0) {
+}
+// Light and flash are counters during the warning. Once the Clerk appears,
+// the approach is a single committed strike along the checked sight line.
+priv fn strikeTime(s: Shift) -> f64 {
+    if s.slip == 3 { 0.20 } else { 0.26 }
+}
+priv fn strike(mut s: Shift, dt: f64) {
+    let duration = strikeTime(s)
+    s.rush = (s.rush+dt).min(duration)
+    s.elapsed = s.elapsed+dt
+    let p = s.rush/duration
+    let closing = p*(0.5+0.5*p)
+    s.mx = mixf(s.origin.x,s.px,closing)
+    s.mz = mixf(s.origin.z,s.pz,closing)
+    s.stalk = p*1.85
+    if s.rush >= duration {
         s.phase = LOST
         s.bill = 0
         ping(mut s,11,0)
@@ -473,18 +428,18 @@ priv fn advance(mut s: Shift, delta: f64, pedal: f64, turn: f64, brake: bool, ta
             s.charge = 1.0
             disperse(mut s)
             s.ward = 0.0
-            s.freeze = 3.0
             ping(mut s,14,0)
             goals(mut s)
         }
         return
     }
     if s.phase == LOST || s.phase == ESCAPED { return }
+    if s.shown { strike(mut s,dt); return }
     s.age = s.age + dt
     s.timer = s.timer - dt
     if s.phase == READY {
         goals(mut s)
-        if s.timer <= 0.0 {
+        if command == 4 || s.timer <= 0.0 {
             s.timer = seconds(s.night)
             s.phase = DRIVE
             ping(mut s,10,0)
@@ -501,7 +456,6 @@ priv fn advance(mut s: Shift, delta: f64, pedal: f64, turn: f64, brake: bool, ta
     if flash && s.charge >= 0.999 {
         s.pulse = 0.85
         s.charge = 0.0
-        s.freeze = 4.0
         s.ward = 4.0
         disperse(mut s)
         ping(mut s,13,0)
@@ -541,7 +495,7 @@ priv fn report(s: Shift, mut out: [f32]) {
     out[11]=s.drift.to_f32()
     out[12]=if s.shown { s.mx.to_f32() } else { 0.0 }
     out[13]=if s.shown { s.mz.to_f32() } else { 0.0 }
-    out[14]=s.freeze.to_f32()
+    out[14]=s.ward.to_f32()
     out[15]=s.impact.to_f32()
     out[16]=s.near.to_f32()
     out[17]=s.closest.to_f32()

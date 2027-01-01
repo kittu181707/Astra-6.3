@@ -110,6 +110,12 @@ try{
       text('#verdict','Leave alone?')
       text('#conclusion','Bank your points and leave Ellis behind. Or bring the golden pineapple back in 36s to free Ellis and double your payout. Only green lamps and checkout stay lit. Fail and lose it all.')
       fit('#stub #verdict #conclusion #bill #choices')
+      text('#verdict','Caught in the dark')
+      text('#conclusion','The badge already says MARA. Reach light or flash before the heartbeat stops. Retry the same order.')
+      $('#choices').innerHTML='<button id="again" class="primary">Retry <kbd>R</kbd></button><button class="secondary">New order</button><div class="actions"><button class="bare">Challenge a friend</button><button class="bare">Menu</button></div>'
+      fit('.sheet')
+      fit('#stub #verdict #conclusion #bill #choices')
+      fit('#again')
       return [...new Set(issues)]
     })
     if(problems.length)failed.push([width+'×'+height+(coarse?' touch':''),...problems])

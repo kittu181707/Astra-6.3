@@ -390,13 +390,19 @@ function reveal(h){
  const blackout=h[0]===5
  const dx=h[12]-h[4],dz=h[13]-h[5]
  const pan=.84*(dx*Math.cos(h[7])+dz*Math.sin(h[7]))/Math.max(1,Math.hypot(dx,dz))
- // Heavy central transient under the directional, ragged inhale.
+ // Pull the passing air from the aisle to the listener. Save the full
+ // snarl for contact so it doesn't restart a fraction of a second later.
+ const flight=blackout?.20:.26
  if(!feed(v,'arrival',1.14,blackout?.71:.81))feed(v,'impact',.82,.66)
- feed(v,'snarl',.74,random(.72,.86),0,.035,pan)
- if(blackout)feed(v,'arrival',.29,.9,0,.186,-pan)
+ const sweep=ctx.createStereoPanner?.()
+ if(sweep){
+   sweep.pan.setValueAtTime(pan,ctx.currentTime)
+   sweep.pan.linearRampToValueAtTime(0,ctx.currentTime+flight)
+   sweep.connect(v.amp)
+ }
  tone(112,31,1.18,.45,'sine',.012,0,v.amp,0)
  tone(252,67,.81,.16,'triangle',.024,pan,v.amp,0)
- rush(194,3490,.55,.48,'bandpass',.018,pan,v.amp,0)
+ rush(194,4200,flight,.55,'bandpass',0,0,sweep||v.amp,0)
  beatAt=ctx.currentTime+.28
  return v
 }
@@ -410,7 +416,7 @@ function haunt(h){
      impact=reveal(h)
      duckUntil=ctx.currentTime+.52
    }
-   // Resuming a paused chase restores its heartbeat without another slam.
+   // Pausing mid-strike must not retrigger the slam.
    impact??=voice(.14)
    tune(impact.amp.gain,amount,.005)
    heartbeat(impact.amp,.84,.46+.033*Math.min(9,Math.hypot(h[12]-h[4],h[13]-h[5])))
@@ -716,13 +722,12 @@ function creature(h,co,si){
  const dx=h[12]-h[4],dz=h[13]-h[5],r=Math.hypot(dx,dz)
  const back=position(loop,dx,dz,co,si)
  const occluded=blocked(h[4],h[5],dx,dz)
- const frozen=h[14]>.01
  const proximity=clamp(1-r/16)
  const level=(.18+.94*proximity**1.43)*(h[28]?1:.79)*clamp((22-r)/6)
  const muffled=occluded?.39:1
- tune(loop.src.playbackRate,(frozen?.56:.827+.224*proximity)+(h[3]===3?.08:0),.25)
- tune(loop.amp.gain,scare*level*muffled*(frozen?.035:1)*(quiet?.78:1),frozen?.021:.09)
- tune(loop.f.frequency,frozen?221:occluded?626:1210+8850*proximity*(1-.54*Math.max(0,back)),.112)
+ tune(loop.src.playbackRate,.83+.42*proximity+(h[3]===3?.08:0),.035)
+ tune(loop.amp.gain,scare*level*muffled*(quiet?.78:1),.032)
+ tune(loop.f.frequency,occluded?626:1210+8850*proximity*(1-.54*Math.max(0,back)),.035)
 }
 function drive(h,duck){
  const speed=clamp(h[8]/10,0,1.27)

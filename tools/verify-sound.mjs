@@ -56,7 +56,7 @@ try {
     }
     for (const sr of [44100, 48000]) {
       // Use the same noise input across gain comparisons.
-      for (const mode of ['left', 'right', 'stack', 'reduced', 'mute', 'intercom', 'storm', 'bellWest', 'bellEast', 'bite', 'softBite','rising','shelter','silentClerk','softReveal','coldCache','detailLeft','detailRight','safeRelay','restart','drip','shutter','pressureMix','instantRetry','bonus','ambienceOff','lastMoment','pauseResume']) {
+      for (const mode of ['left', 'right', 'stack', 'reduced', 'mute', 'intercom', 'storm', 'bellWest', 'bellEast', 'bite', 'softBite','rising','shelter','silentClerk','softReveal','coldCache','detailLeft','detailRight','safeRelay','restart','drip','shutter','pressureMix','instantRetry','rushRetry','blackoutRetry','bonus','ambienceOff','lastMoment','pauseResume']) {
         let state = 1730
         Math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296)
         window.AudioContext = class extends OfflineAudioContext {
@@ -145,6 +145,21 @@ try {
           playDetail(4,7,2)
           aimDetail(9.47,0,1,0,1)
           m.soundState(h,0)
+        } else if(mode==='rushRetry'||mode==='blackoutRetry'){
+          const fast=mode==='blackoutRetry'
+          const cue=new Float32Array(68)
+          cue[0]=fast?5:1;cue[66]=1;cue[12]=4;cue[13]=-2
+          haunt(cue)
+          const contact=fast?.20:.26
+          for(const t of [contact,contact+.12]){
+            sequence.push(ctx.suspend(t).then(async()=>{
+              try{
+                if(t===contact){attack(1);m.ambient(false)}
+                else m.ambient(true,true)
+                if(getImpact()||getRise())throw Error('Unreleased rush audio')
+              }finally{await OfflineAudioContext.prototype.resume.call(ctx)}
+            }))
+          }
         } else if(mode==='instantRetry'){
           attack(1)
           sequence.push(ctx.suspend(.4).then(async()=>{
@@ -205,7 +220,7 @@ try {
           }
         }
         const [data] = await Promise.all([ctx.startRendering(),...sequence])
-        if(mode==='instantRetry'&&measure(data.getChannelData(0).subarray(2*sr)).peak> -80)throw Error('Caught cue carried over into retry')
+        if(mode.endsWith('Retry')&&[0,1].some(i=>measure(data.getChannelData(i).subarray(2*sr)).peak> -80))throw Error('Caught cue carried over into retry')
         if(encounter){
           const energy=(a,b)=>measure(data.getChannelData(0).subarray(Math.floor(a*sr),Math.floor(b*sr))).rms
           const meter={mode,sr,opening:energy(.21,.82),rise:energy(2.05,2.86),gap:energy(3.004,3.042),impact:energy(3.07,3.44),late:energy(4.1,4.9)}

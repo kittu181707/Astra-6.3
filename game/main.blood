@@ -157,11 +157,11 @@ priv fn pose(mut app: App) -> [three.Vector4; 7] {
         bit = bit*2
     }
     let reach = (1.0-(sq(s.mx-s.px,s.mz-s.pz).sqrt()-1.0)/5.8).min(1.0).max(0.0)
-    let frozen = if s.shown { s.freeze } else { 0.0 }
+    let flare = if s.shown { 0.82*(1.0-s.rush/strikeTime(s)) } else { 0.0 }
     // Keep hidden coordinates out of lighting, ground shadows and fog.
     let ghostX = if s.shown { s.mx } else { -1024.0 }
     let ghostZ = if s.shown { s.mz } else { -1024.0 }
-    let grasp = reach*(1.0-(frozen*2.8).min(1.0))
+    let grasp = if s.shown { reach } else { 0.0 }
     let turn = wrapAngle(s.cam-s.yaw).min(1.0).max(-1.0)
     let terminal = breaker(s.circuit)
     let lit = if s.closest == LANE { 1.0 } else { 0.0 }
@@ -175,10 +175,10 @@ priv fn pose(mut app: App) -> [three.Vector4; 7] {
         three.Vector4.new(terminal.x,terminal.y,terminal.z,s.outage),
         three.Vector4.new(lit,s.drift,s.charge,s.impact),
         three.Vector4.new(s.lean,s.speed*0.089,turn,s.impact),
-        three.Vector4.new(grasp,frozen,s.stalk,app.motion),
+        three.Vector4.new(grasp,0.0,s.stalk,app.motion),
         three.Vector4.new(s.px,s.pz,s.yaw,s.pulse),
         three.Vector4.new(t,shade.to_f64(),s.dash,app.motion),
-        three.Vector4.new(ghostX,ghostZ,frozen,s.grace*app.motion)
+        three.Vector4.new(ghostX,ghostZ,0.0,flare*app.motion)
     ]
 }
 

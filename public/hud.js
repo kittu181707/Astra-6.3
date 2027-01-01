@@ -109,11 +109,6 @@ function drawMap(h,targets){
    marker(p.x,p.z,7.3,'#ffda50')
  }
  if(!targets.length)marker(0,23.12,10.35,'#5df69e','#f1ffdb')
- if(h[66]===1){
-   marker(h[12],h[13],10.62,h[14]>0?'#33c2d1':'#ff3e29')
-   g.fillStyle='white'
-   for(let side of [-1,1])g.fillRect(X(h[12])+side*3-1,Z(h[13])-3,2.5,5)
- }
  g.translate(gx,gz);g.rotate(h[6])
  g.beginPath();g.moveTo(0,-14);g.lineTo(9,10);g.lineTo(0,6);g.lineTo(-9,10);g.closePath()
  g.fillStyle='#fffde5';g.fill();g.lineWidth=3.7;g.strokeStyle='#091b20';g.stroke()
@@ -169,7 +164,8 @@ function guide(h,complete,threat){
  const lamp=mobile?'Tap the bolt':pad?'Press X':'Press F'
  if(h[0]===0||t<1.8)return move+' · '+grab.toLowerCase()+' to grab'
  if(h[67])return 'Safe under the green light'
- if(h[64]>.09||threat){
+ if(threat)return ''
+ if(h[64]>.09){
     if(h[9]>.99)return lamp+' to flash · Green crosses mark safety'
     return 'Get under a green cross or reach a lit aisle'
  }
@@ -216,7 +212,7 @@ export function display(h,now){
  meter('battery',h[9])
  set('flash-hint',h[9]>.999?inputKind()==='pad'?'X':inputKind()==='touch'?'Ready':'F':Math.ceil((1-h[9])/.083)+'s')
  const danger=$('danger')
- danger.hidden=!(threat||warning)
+ danger.hidden=!warning
  danger.classList.toggle('rising',warning)
  if(warning){
     // Show the same escape window for muted players without locating the Clerk.
@@ -224,10 +220,6 @@ export function display(h,now){
     set('warning',remaining>.16?'Reach light · '+(Math.ceil(remaining*10)/10).toFixed(1)+'s':'Reach light now')
  }else if(threat){
     const bearing=yawAngle(h[12]-h[4],h[13]-h[5])-h[7]
-    const angle=Math.atan2(Math.sin(bearing),Math.cos(bearing))
-    const side=Math.abs(angle)>2.35?'behind':Math.abs(angle)<.78?'ahead':angle<0?'left':'right'
-    $('bearing').style.transform='rotate('+(angle-Math.PI/2)+'rad)'
-    set('warning','Clerk '+side+' · '+Math.ceil(threat)+' m')
     $('edge').style.setProperty('--ex',Math.round(50+50*Math.sin(bearing))+'%')
     $('edge').style.setProperty('--ey',Math.round(50-50*Math.cos(bearing))+'%')
  }

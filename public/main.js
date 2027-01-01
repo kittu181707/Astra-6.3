@@ -111,13 +111,13 @@ document.querySelectorAll('.fullscreen').forEach(b=>b.addEventListener('click',f
 function openGuide(){
  const tip=inputKind()
  const controls=tip==='touch'?[
-    ['Drive and steer','Left stick'],['Look','Swipe'],['Grab','Hand'],['Drift then boost','Hold skid · Release'],['Repel the Clerk','Bolt']
+    ['Drive and steer','Left stick'],['Look','Swipe'],['Grab','Hand'],['Drift then boost','Hold skid · Release'],['Flash before it strikes','Bolt']
  ]:tip==='pad'?[
     ['Drive / reverse','RT / LT'],['Steer · Look','Left / right stick'],['Grab','A'],['Drift then boost','Hold B · Release'],['Flash · Pause','X / Start'],['Quick restart','Y']
  ]:[
-    ['Drive / reverse','W / S'],['Steer','A / D'],['Look','Mouse'],['Grab','E / Click'],['Drift then boost','Hold Shift · Release'],['Repel the Clerk','F'],['Quick restart','R'],['Pause / mute','P / M']
+    ['Drive / reverse','W / S'],['Steer','A / D'],['Look','Mouse'],['Grab','E / Click'],['Drift then boost','Hold Shift · Release'],['Flash before it strikes','F'],['Quick restart','R'],['Pause / mute','P / M']
  ]
- openPanel('Night rules','<div class="chit"><b>Found in Mara’s trolley</b><br>Taking an item cuts power to its department. When the heartbeat speeds up, reach light before the Clerk appears. The green crosses on your map mark emergency lamps.</div>'+
+ openPanel('Night rules','<div class="chit"><b>Found in Mara’s trolley</b><br>Taking an item cuts power to its department. When the heartbeat starts, reach light or use a charged flash. Once the Clerk appears, it’s too late. The green crosses on your map mark emergency lamps.</div>'+
  '<p>Collect the items marked in <b>gold</b>. Cross the green checkout line after each list. Clear all three to cash out or bet everything on one last trip.</p>'+
  '<dl>'+controls.map(([a,b])=>'<dt>'+a+'</dt><dd><kbd>'+b+'</kbd></dd>').join('')+'</dl>'+
  '<p class="soft">Grab within 3 metres. Chain pickups within 10 seconds for a multiplier. Fast grabs earn 75 extra points. A drift boost also recharges your flash.</p>'+
@@ -248,7 +248,7 @@ function pause(){
     '<div class="actions">'+cta('mute','bare',db.sound?'Mute':'Unmute',db.sound?'sound':'mute')+cta('full','bare','Fullscreen','fullscreen')+'</div>'+
     '<p class="soft">Grab gold items and return to the green line. When the heartbeat rises, find a green lamp or use your flash. Drift to recharge.</p>',true)
  action('resume',resume)
- action('restart',()=>start())
+ action('restart',()=>start(true))
  action('leave',returnHome)
  action('mute',()=>{mute();$('mute').innerHTML=icon(db.sound?'sound':'mute')+(db.sound?'Mute':'Unmute')})
  action('full',fullscreen)
@@ -293,7 +293,7 @@ function finish(h){
  const challenge=target?(score>target?'Challenge won by '+points(score-target)+'.':score===target?'A tie. One more point beats it.':points(target-score+1)+' to beat the challenge.'):record?'New best for this order.':''
  $('conclusion').textContent=gamble?'Bank your points and leave '+name+' behind. Or bring the golden pineapple back in '+seconds+'s to free '+name+' and double your payout. Only green lamps and checkout stay lit. Fail and lose it all.':
    won?(doubled?'Two timecards punch out. For the first time since 1978, '+name+' steps into the rain. ':'The doors open. Behind you, '+name+' starts another shift. The golden pineapple could set you both free. ')+challenge:
-   doubled?'The till takes your payout. Two aprons hang by the door now. One has your name on it.':h[22]===11?'The Clerk hands you a badge. It already says MARA. Next run, save a flash for the dark aisles.':'The door bolts shut. Your first shift as Clerk starts now. Get every list back to the green line before time runs out.'
+   doubled?'The till takes your payout. Two aprons hang by the door now. One has your name on it.':h[22]===11?'The badge already says MARA. Reach light or flash before the heartbeat stops. Retry the same order.':'The door bolts shut. Your first shift as Clerk starts now. Get every list back to the green line before time runs out.'
  $('bill').innerHTML='<div class="total"><span>'+(gamble?'Payout':won?'Banked':'Lost')+'</span><b>'+points(gamble||won?score:doubled?wager:h[18])+'</b></div>'+
    (gamble?line('If you make it back',points(score*2)):line('Time on the floor',duration(h[2])))+
    line('Best chain · Boosts',h[26]+'×  ·  '+h[25])+
@@ -306,12 +306,12 @@ function finish(h){
  }else{
     const next=won&&night<99
     choices.innerHTML=(next?cta('nextNight','primary','Night '+(night+1),'play'):'')+
-       cta('again',next?'secondary':'primary','Run again','retry')+
+       cta('again',next?'secondary':'primary',won?'Run again':'Retry <kbd>R</kbd>','retry')+
        (!next?cta('another','secondary','New order','shuffle'):'')+
        '<div class="actions">'+cta('challenge','bare','Challenge a friend','link')+cta('home','bare','Menu')+'</div>'
     if(next)action('nextNight',()=>{night++;syncOrder();start()})
     if(!next)action('another',()=>{selectOrder(randomCode(),'Random order');start()})
-    action('again',()=>start())
+    action('again',()=>start(!won))
     action('home',returnHome)
     action('challenge',()=>share(won?score:target))
  }
@@ -351,7 +351,7 @@ function fail(error){
 }
 const progress=(text,x)=>{$('loadline').textContent=text;$('progress').value=x}
 let manifest
-async function start(){
+async function start(quick=false){
  if(scene==='loading')return
  if(failed){location.reload();return}
  pausePane=false
@@ -374,7 +374,7 @@ async function start(){
     if(failed)return
     while(pendingFrame)await new Promise(r=>requestAnimationFrame(r))
     engine.start(code,night,db)
-    command=0;last=0
+    command=quick?4:0;last=0
     progress('Your trolley is ready',100)
     wager=0
     newHud(clerk())
@@ -418,8 +418,8 @@ function controlsForMenu(){
 }
 bindInput({
  driving:()=>scene==='game',paused:()=>scene==='pause',dialog:()=>panel.open,
- retry:()=>{if(scene==='result'&&$('again'))start()},
- pause,resume,mute,restart:()=>{if(scene==='game'){ambient(false);start()}},
+ retry:()=>{if(scene==='result')$('again')?.click()},
+ pause,resume,mute,restart:()=>{if(scene==='game'){ambient(false);start(true)}},
  confirm(){
    if(scene==='loading')return
    const choices=controlsForMenu()
